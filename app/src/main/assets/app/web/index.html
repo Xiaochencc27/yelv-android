@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="页律：面向吉首大学商学院本科毕业论文的一键排版工具。上传 .docx，一次点击应用内置规范，下载成稿并查看排版报告。">
+  <meta name="theme-color" content="#142D3B">
+  <title>页律 · 论文一键排版</title>
+  <link rel="icon" type="image/png" href="/assets/jishou-emblem.png">
+  <link rel="stylesheet" href="/static/app.css?v=2.1.0-r6">
+  <link rel="stylesheet" href="/static/page-transitions.css?v=2.1.0-r6">
+  <link rel="stylesheet" href="/static/interaction-feedback.css?v=2.1.0-r6">
+  <script src="/static/page-transitions.js?v=2.1.0-r6"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到排版工作台</a>
+  <div class="page-grain" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="页律首页">
+      <span class="brand-mark" aria-hidden="true"><span>页</span></span>
+      <span class="brand-words"><strong>页律</strong><small>THESIS STUDIO</small></span>
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#workspace" class="is-active">排版工作台</a>
+      <a href="#custom">自定义排版</a>
+    </nav>
+    <div class="local-note">
+      <span class="local-dot" aria-hidden="true"></span>
+      <span id="localNoteText">本地处理 · 文档不出本机</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="workspace">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span>吉首大学商学院 · 本科毕业论文</p>
+        <h1>一键排好论文，<br><span class="accent-hand">把时间留给研究。</span></h1>
+        <p class="lead">上传 Word 原稿，页律会识别题名、摘要、标题层级、图表与参考文献，依照商学院模板内置的 <strong>61 条规范</strong>完成排版，并逐项告诉你：哪些已经排好，哪些仍需亲自确认。</p>
+        <div class="hero-promises" role="list" aria-label="产品特点">
+          <div role="listitem"><span class="promise-icon" aria-hidden="true">✓</span><span><strong>只改格式</strong><small>不改写、不编造论文内容</small></span></div>
+          <div role="listitem"><span class="promise-icon" aria-hidden="true">✓</span><span><strong>规则内置</strong><small>无需再次上传格式模板</small></span></div>
+          <div role="listitem"><span class="promise-icon" aria-hidden="true">✓</span><span><strong>结果透明</strong><small>成稿、排版报告一并交付</small></span></div>
+        </div>
+        <div class="hero-rule-card" aria-hidden="true">
+          <div class="rule-card-label">模板规范 · 摘录</div>
+          <div class="rule-card-body">
+            <div><span class="tiny-serif">正文</span><b>小四号宋体</b><i></i><b>固定值 20 磅</b><i></i><b>首行缩进 2 字符</b></div>
+            <div><span class="tiny-serif">表格</span><b>三线表</b><i></i><b>五号宋体</b><i></i><b>单位居右</b></div>
+          </div>
+          <span class="rule-card-stamp">商学院<br>本科</span>
+        </div>
+      </div>
+
+      <div class="desk-wrap">
+        <div class="desk-shadow" aria-hidden="true"></div>
+        <section class="desk" aria-labelledby="deskTitle">
+          <div class="desk-top">
+            <div>
+              <p class="desk-kicker">FORMAT DESK <span>/</span> 排版工作台 <span class="app-version">· 手机版 v2.0.0</span></p>
+              <h2 id="deskTitle">把原稿交给规则。</h2>
+            </div>
+            <span class="rule-version" id="rulesetVersion">规则集 v2026.12</span>
+          </div>
+
+          <div class="rule-use-row" id="ruleUseRow">
+            <span class="rule-use-label" id="activeRuleLabel">本次使用：</span>
+            <div class="rule-picker" id="rulePicker">
+              <button type="button" class="rule-picker-trigger" id="rulePickerTrigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="activeRuleLabel rulePickerValue">
+                <span id="rulePickerValue">内置默认</span>
+                <span class="rule-picker-caret" aria-hidden="true"></span>
+              </button>
+              <div class="rule-picker-menu is-hidden" id="rulePickerMenu" role="listbox" aria-label="本次排版使用的规则"></div>
+            </div>
+            <a href="#custom" class="rule-use-manage">自定义排版</a>
+          </div>
+
+          <div class="desktop-prefs is-hidden" id="desktopPrefs" aria-label="桌面版导出设置">
+            <div class="pref-head"><span class="pref-kicker">EXPORT DESK</span><span class="pref-title">成稿导出设置</span><span class="pref-saved" id="prefSaved"><i aria-hidden="true"></i>自动保存</span></div>
+            <div class="pref-row">
+              <div class="format-picker" role="radiogroup" aria-label="选择导出格式">
+                <button type="button" class="format-option is-selected" id="formatDocx" data-format="docx" role="radio" aria-checked="true"><span class="fmt-dot" aria-hidden="true"></span>Word 成稿 <small>.docx</small></button>
+                <button type="button" class="format-option" id="formatPdf" data-format="pdf" role="radio" aria-checked="false"><span class="fmt-dot" aria-hidden="true"></span>PDF 文档 <small>.pdf</small></button>
+              </div>
+              <button type="button" class="folder-picker" id="changeDirBtn" title="更改成稿默认导出文件夹">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.2h8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                <span class="folder-label">导出到</span><span class="folder-path" id="exportDirText">正在读取…</span><span class="folder-change">更改</span>
+              </button>
+            </div>
+            <p class="pref-note" id="pdfNote"><span class="pdf-note-dot" aria-hidden="true">PDF</span><span>由本机 Microsoft Word 导出，排版与成稿一致；没有 Word 时将回退为 DOCX。</span></p>
+          </div>
+
+          <div id="uploadControls">
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="上传论文原稿：点击从手机选择 .docx、.doc 文件">
+              <input type="file" id="fileInput" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" hidden>
+              <div class="drop-art" aria-hidden="true">
+                <span class="drop-art-back"></span>
+                <span class="drop-art-page">
+                  <svg viewBox="0 0 44 52" width="44" height="52" fill="none"><path d="M7 2h21l10 10v36a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2.2"/><path d="M28 2v11h10M12 24h20M12 31h20M12 38h13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                </span>
+                <span class="drop-art-arrow">
+                  <svg viewBox="0 0 28 28" width="26" height="26" fill="none"><path d="M14 20V6m0 0-6 6m6-6 6 6M5 23h18" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+              </div>
+              <p class="drop-title">选择论文原稿</p>
+              <p class="drop-sub">或 <span class="choose-text">从手机选择文件</span></p>
+              <p class="drop-formats"><span class="docx-chip">.DOCX / .DOC</span><span>仅处理 Word 文档</span><span class="dot-sep">·</span><span>最大 25 MB</span></p>
+            </div>
+
+            <div class="file-card is-hidden" id="fileCard">
+              <div class="file-type" aria-hidden="true"><span>DOCX</span></div>
+              <div class="file-info">
+                <strong id="fileName">论文原稿.docx</strong>
+                <span id="fileMeta">等待排版</span>
+              </div>
+              <span class="file-ready"><i aria-hidden="true"></i>已就绪</span>
+              <button type="button" class="icon-btn" id="removeFile" aria-label="移除已选择的文件" title="移除文件">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="error-box is-hidden" id="errorBox" role="alert" tabindex="-1">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <div><strong id="errorTitle">没能完成排版</strong><p id="errorMessage"></p></div>
+            </div>
+
+            <button type="button" class="format-btn" id="formatBtn" disabled>
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span class="btn-text" id="formatBtnText">一键排版</span>
+              <svg class="btn-arrow" viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+
+            <div class="progress-box is-hidden" id="progressBox" role="status" aria-live="polite">
+              <div class="progress-orbit" aria-hidden="true"><span></span></div>
+              <div class="progress-copy"><strong id="progressTitle">正在排版</strong><span id="progressText">正在读取文档结构与原稿样式…</span></div>
+              <div class="progress-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            </div>
+            <p class="under-hint"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 9V6a3 3 0 0 1 6 0v3" stroke="currentColor" stroke-width="1.5"/></svg><span id="underHintText">一次点击，按内置规范排版；原稿不会被修改。</span></p>
+          </div>
+
+          <div class="result-panel is-hidden" id="resultPanel" aria-live="polite">
+            <div class="success-mark" aria-hidden="true">
+              <svg viewBox="0 0 56 56" width="56" height="56" fill="none"><circle cx="28" cy="28" r="26" stroke="currentColor" stroke-width="2.2" opacity=".28"/><path class="check-path" d="m16 29 8 8 16-18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <p class="done-kicker">READY TO DOWNLOAD</p>
+            <h3>排版完成，成稿已就绪。</h3>
+            <p class="result-file"><span class="mini-docx">DOCX</span><span id="resultFileName">论文_已排版.docx</span></p>
+            <div class="result-counts">
+              <span><b id="resultApplied">0</b> 项规则已应用</span><i></i><span><b id="resultManual">0</b> 项请人工确认</span><i></i><span><b id="resultSuggestions">0</b> 条排版建议</span>
+            </div>
+            <div class="download-actions" id="downloadActions">
+              <a class="download-btn" id="downloadLink" href="#" download>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span id="downloadLabel">下载排版后的论文 <small>.docx</small></span>
+              </a>
+              <a class="download-btn pdf-download-btn is-hidden" id="pdfDownloadLink" href="#" download>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span>下载 PDF 阅读版 <small>.pdf</small></span>
+              </a>
+            </div>
+            <div class="export-result is-hidden" id="exportResult" role="status" aria-live="polite">
+              <div class="export-result-head"><span class="export-tick" aria-hidden="true">✓</span><strong id="exportResultTitle">已导出到所选文件夹</strong><button type="button" id="openFolderBtn">打开文件夹</button></div>
+              <code id="exportSavedPath"></code>
+              <p class="export-warning is-hidden" id="exportWarning"></p>
+            </div>
+            <div class="result-links">
+              <a href="#report" id="jumpReport">查看完整排版报告 <span aria-hidden="true">↓</span></a>
+              <span aria-hidden="true">·</span>
+              <button type="button" id="restartBtn">再排一篇</button>
+            </div>
+            <p class="result-fine">成稿 DOCX 可直接用 Microsoft Word 或 WPS 打开，PDF 可直接阅读或打印。下载链接在本机临时保留 6 小时。</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="result-report is-hidden" id="report" aria-labelledby="reportHeading">
+      <div class="report-shell">
+        <header class="report-hero">
+          <div class="report-hero-copy">
+            <p class="report-eyebrow"><span></span>FORMAT REPORT · 本次排版报告</p>
+            <h2 id="reportHeading">格式已落纸，<br>每一处都有据可查。</h2>
+            <p class="report-hero-sub">下面是引擎针对这篇论文实际执行的规则，以及留给你的确认事项。没有套话，也没有“已全部自动完成”的假象。</p>
+            <p class="report-rule-profile" id="reportRuleProfile">使用规则：内置默认</p>
+          </div>
+          <div class="report-score" aria-label="自动排版统计">
+            <div class="score-main"><span id="reportApplied">0</span><small>项规则已应用</small></div>
+            <div class="score-divider"></div>
+            <div class="score-secondary"><span id="reportManual">0</span> 项需人工确认</div>
+            <div class="score-clear"><span aria-hidden="true">✓</span><span id="reportClearance">自动项全部通过</span></div>
+          </div>
+        </header>
+
+        <div class="report-overview">
+          <div class="paper-title-row">
+            <div class="paper-glyph" aria-hidden="true">
+              <svg viewBox="0 0 44 52" width="38" height="45" fill="none"><path d="M7 2h21l10 10v36a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2"/><path d="M28 2v11h10M12 23h20M12 30h20M12 37h13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+            <div><p class="paper-label">本次成稿</p><h3 id="reportDocTitle">论文题目</h3><p class="paper-byline" id="reportByline"></p></div>
+            <div class="overview-file"><span class="mini-docx">DOCX</span><span id="reportFileName"></span></div>
+          </div>
+          <div class="stat-grid" id="statGrid"></div>
+        </div>
+
+        <section class="suggestions-panel is-hidden" id="suggestionsPanel" aria-labelledby="suggestionsHeading">
+          <div class="column-heading compact">
+            <div class="heading-badge green" aria-hidden="true">i</div>
+            <div><p class="column-kicker">SUGGESTIONS</p><h3 id="suggestionsHeading">排版建议</h3></div>
+            <span class="count-pill green" id="suggestionsCountPill">0 条</span>
+          </div>
+          <p class="column-lead">以下只是建议，不影响成稿生成。你可以按需调整原稿后再排一次。</p>
+          <div id="suggestionsList" class="suggestions-list"></div>
+        </section>
+
+        <div class="report-columns">
+          <section class="applied-column" aria-labelledby="appliedHeading">
+            <div class="column-heading">
+              <div class="heading-badge green" aria-hidden="true">✓</div>
+              <div><p class="column-kicker">APPLIED RULES</p><h3 id="appliedHeading">已应用的排版规则</h3></div>
+              <span class="count-pill green" id="appliedCountPill">0 项</span>
+            </div>
+            <p class="column-lead">按板块分组呈现。每条说明均来自本次运行记录，包含实际识别到的数量或版式参数。</p>
+            <div id="appliedGroups" class="applied-groups"></div>
+          </section>
+
+          <aside class="manual-column" aria-labelledby="manualHeading">
+            <div class="manual-sticky">
+              <div class="manual-panel">
+                <div class="column-heading compact">
+                  <div class="heading-badge amber" aria-hidden="true">!</div>
+                  <div><p class="column-kicker">HUMAN IN THE LOOP</p><h3 id="manualHeading">需要你确认的事项</h3></div>
+                  <span class="count-pill amber" id="manualCountPill">0 项</span>
+                </div>
+                <p class="manual-intro">这些判断超出格式工具的能力边界。程序不会替你翻译、补造文献或猜测图中的字。</p>
+                <div id="manualList" class="manual-list"></div>
+              </div>
+              <div class="report-stamp-row">
+                <span class="report-seal" aria-hidden="true">页律<br>校核</span>
+                <p><strong>规则集 v<span id="reportRulesVersion">2026.12</span></strong><br><span id="reportTimestamp"></span> · 共引用模板规则 <span id="reportRulesTotal">61</span> 条</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <footer class="report-footer">
+          <span>规则来源：吉首大学商学院本科毕业论文格式模板（10 页）</span><span class="footer-dot">·</span><span>手机版 v2.0.0 · 排版引擎 v1.0.0</span><span class="footer-dot">·</span><span>自动排版不等于学术审查，请务必完成人工确认。</span>
+        </footer>
+      </div>
+    </section>
+
+
+    <section class="custom-rules" id="custom" aria-labelledby="customHeading">
+      <div class="section-shell">
+        <div class="custom-head">
+          <p class="eyebrow"><span class="eyebrow-line"></span>CUSTOM RULES · 自定义排版</p>
+          <h2 id="customHeading">把规则，改成自己的。</h2>
+          <p class="custom-lead">内置默认规范只读。复制一份成“我的模板”，只修改排版引擎实际读取的参数；模板保存在手机本地，可导出、导入和恢复默认。</p>
+        </div>
+        <div class="custom-layout">
+          <aside class="custom-sidebar custom-panel">
+            <div class="custom-panel-head"><div><p class="mini-kicker">MY TEMPLATES</p><h3>我的模板</h3></div><span class="custom-pill" id="customTemplateCount">0 个</span></div>
+            <div id="customTemplateList" class="custom-template-list"></div>
+            <div class="custom-action-grid">
+              <button type="button" class="custom-btn primary" id="customNewBtn">新建模板</button>
+              <button type="button" class="custom-btn custom-btn-wide" id="customInferBtn">从范文/模板生成</button>
+              <button type="button" class="custom-btn" id="customDuplicateBtn">复制当前</button>
+              <button type="button" class="custom-btn danger" id="customDeleteBtn">删除</button>
+              <button type="button" class="custom-btn" id="customImportBtn">导入规则包</button>
+              <button type="button" class="custom-btn" id="customResetBtn">恢复默认</button>
+              <input type="file" id="customImportInput" accept=".json,application/json" hidden>
+              <input type="file" id="customInferInput" accept=".docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+            </div>
+            <p class="custom-note">内置默认规则只读；“恢复默认”会清空当前模板的覆盖参数和自定义检查项。<a href="/rules">查看内置规则集</a></p>
+            <div class="layout-template-section">
+              <div class="custom-panel-head"><div><p class="mini-kicker">LAYOUT TEMPLATES</p><h3>版式模板</h3></div><span class="custom-pill" id="layoutTemplateCount">0 个</span></div>
+              <div id="layoutTemplateList" class="custom-template-list"></div>
+              <div class="custom-action-grid">
+                <button type="button" class="custom-btn custom-btn-wide" id="layoutImportBtn">导入版式模板</button>
+                <button type="button" class="custom-btn" id="layoutDeleteBtn" disabled>删除当前版式</button>
+                <input type="file" id="layoutImportInput" accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+              </div>
+              <p class="custom-note">导入表格/表单类模板（如实验报告，支持 .docx/.doc）；上传填好的原稿后可按版式套用，第一版输出 DOCX。</p>
+            </div>
+          </aside>
+          <div class="custom-main">
+            <div class="custom-panel custom-empty" id="customEmpty">
+              <div class="custom-empty-mark" aria-hidden="true">页</div>
+              <h3>还没有“我的模板”</h3>
+              <p>点“新建模板”从内置默认复制一份，或者导入之前导出的 <code>.json</code> 规则包。</p>
+              <button type="button" class="custom-btn primary" id="customEmptyNewBtn">新建我的模板</button>
+            </div>
+            <div class="custom-panel is-hidden" id="customEditor">
+              <button type="button" class="custom-editor-toggle" id="customEditorToggle" aria-expanded="false" aria-controls="customEditorBody">
+                <span class="custom-editor-toggle-copy"><span class="mini-kicker">EDIT TEMPLATE</span><strong>编辑当前模板</strong><small id="customEditorSummary">模板参数与规则开关</small></span>
+                <span class="custom-editor-toggle-action" id="customEditorToggleText">展开编辑</span>
+              </button>
+              <div class="custom-editor-body is-collapsed" id="customEditorBody">
+              <div class="custom-editor-head">
+                <div class="custom-name-row"><label for="customNameInput">模板名称</label><input id="customNameInput" type="text" maxlength="30" placeholder="我的模板"></div>
+                <div class="custom-editor-badges"><span class="custom-active-badge is-hidden" id="customActiveBadge">当前使用</span><button type="button" class="custom-btn small" id="customActivateBtn">设为本次使用</button></div>
+              </div>
+              <p class="custom-groups-hint">每个大项右上角可启用或停用该组自定义规则；停用后本组参数不生效，继续沿用内置默认。</p>
+              <div id="customGroups" class="custom-groups"></div>
+              <section class="custom-checks" data-group="custom_checks" aria-labelledby="customChecksHeading">
+                <div class="custom-section-head"><div><p class="mini-kicker">CHECKLIST</p><h4 id="customChecksHeading">自定义检查清单</h4></div><div class="custom-checks-actions"><button type="button" class="custom-group-toggle" id="customChecksToggle" role="switch" aria-checked="true" aria-label="自定义检查清单规则：已启用，点击停用" data-group-toggle="custom_checks" data-group-label="自定义检查清单"><span class="custom-toggle-track" aria-hidden="true"><span class="custom-toggle-knob"></span></span><span class="custom-toggle-text">启用</span></button><button type="button" class="custom-btn small" id="customAddCheckBtn">＋ 添加检查项</button></div></div>
+                <p class="custom-section-note">这些条目只进入排版报告的人工确认清单，不改变文档版式，也不会自动改动论文内容。</p>
+                <div id="customCheckList" class="custom-check-list"></div>
+              </section>
+              <div class="custom-editor-actions">
+                <button type="button" class="custom-btn primary" id="customSaveBtn">保存模板</button>
+                <button type="button" class="custom-btn" id="customExportBtn">导出规则包</button>
+              </div>
+              <p class="custom-feedback is-hidden" id="customFeedback" role="status"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-shell">
+      <a class="brand brand-light" href="#workspace" aria-label="回到页律顶部">
+        <span class="brand-mark"><span>页</span></span>
+        <span class="brand-words"><strong>页律</strong><small>THESIS STUDIO</small></span>
+      </a>
+      <p class="footer-motto">把时间留给研究，把格式交给规则。</p>
+      <div class="footer-meta"><span>吉首大学商学院本科毕业论文格式 · 内置规则集 v2026.12</span><span>本地运行 · 文件仅在本机临时保存 6 小时</span><span class="footer-copyright">© 2026 Xiaochen（晓尘） · <a href="/license">MIT License</a></span></div>
+    </div>
+  </footer>
+
+  <div class="confirm-backdrop is-hidden" id="deleteTemplateModal" aria-hidden="true">
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteTemplateTitle" aria-describedby="deleteTemplateMessage">
+      <div class="confirm-head">
+        <span class="confirm-mark" id="confirmTemplateMark" aria-hidden="true">删</span>
+        <div>
+          <p class="confirm-kicker" id="confirmTemplateKicker">MY TEMPLATES · 删除确认</p>
+          <h3 id="deleteTemplateTitle">删除模板</h3>
+        </div>
+      </div>
+      <p class="confirm-message" id="deleteTemplateMessage"></p>
+      <p class="confirm-note is-hidden" id="deleteTemplateNote">当前未保存的修改也会一并丢失。</p>
+      <div class="confirm-actions">
+        <button type="button" class="custom-btn" id="deleteTemplateCancelBtn">取消</button>
+        <button type="button" class="custom-btn destructive" id="deleteTemplateConfirmBtn">确定删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="infer-backdrop is-hidden" id="inferModal" aria-hidden="true">
+    <div class="infer-dialog" role="dialog" aria-modal="true" aria-labelledby="inferTitle">
+      <div class="infer-head">
+        <div>
+          <p class="confirm-kicker">TEMPLATE INSPECTOR · 版式识别</p>
+          <h3 id="inferTitle">从范文生成模板</h3>
+          <p class="infer-source" id="inferSource"></p>
+        </div>
+        <button type="button" class="infer-close" id="inferCloseBtn" aria-label="关闭识别结果">×</button>
+      </div>
+      <div class="infer-body">
+        <p class="infer-summary" id="inferSummary"></p>
+        <div class="infer-groups" id="inferGroups"></div>
+        <div class="infer-warnings is-hidden" id="inferWarnings"></div>
+        <label class="infer-name-row" for="inferNameInput"><span>模板名称</span><input id="inferNameInput" type="text" maxlength="30" placeholder="我的模板"></label>
+        <p class="infer-note">识别基于文档版式，可能需要微调；检查阈值和自定义检查清单不自动生成，确认后会新建模板，不会改动原文档。</p>
+        <p class="infer-error is-hidden" id="inferError" role="alert"></p>
+      </div>
+      <div class="infer-actions">
+        <button type="button" class="custom-btn" id="inferCancelBtn">取消</button>
+        <button type="button" class="custom-btn" id="inferCreateBtn">仅创建模板</button>
+        <button type="button" class="custom-btn primary" id="inferCreateActiveBtn">创建并设为本次使用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v=2.1.0-r6" defer></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.yelv.thesisformatter'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.yelv.thesisformatter"
+        minSdk 24
+        targetSdk 34
+        versionCode 38
+        versionName "2.1.0"
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("../keystore/yelv-release.jks")
+            storePassword "yelv2026"
+            keyAlias "yelv"
+            keyPassword "yelv2026"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        buildPython("/usr/local/bin/python3")
+        // python-docx reads its XML templates via paths containing "..", so the
+        // whole package must exist as real files on Android rather than in the APK.
+        extractPackages("docx")
+        pip {
+            install("Flask>=3.1,<4.0")
+            install("python-docx>=1.2,<2.0")
+            install("lxml==5.3.0")
+            install("fpdf2>=2.8,<3.0")
+            install("fonttools>=4.40,<5.0")
+            install("Pillow==11.0.0")
+        }
+    }
+    sourceSets {
+        getByName("main") {
+            srcDir("src/main/python")
+        }
+    }
+}
+
+dependencies {
+    implementation "org.apache.poi:poi:3.17"
+    implementation "org.apache.poi:poi-scratchpad:3.17"
+}

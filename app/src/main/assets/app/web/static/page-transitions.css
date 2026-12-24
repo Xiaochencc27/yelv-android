@@ -1,0 +1,80 @@
+:root {
+  --pt-enter-duration: 220ms;
+  --pt-exit-duration: 160ms;
+  --pt-ease: cubic-bezier(.2, .7, .2, 1);
+  --pt-enter-shift: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.pt-enter-forward body > header,
+  html.pt-enter-forward body > main,
+  html.pt-enter-forward body > footer {
+    animation: ptEnterForward var(--pt-enter-duration) var(--pt-ease) both;
+  }
+  html.pt-enter-back body > header,
+  html.pt-enter-back body > main,
+  html.pt-enter-back body > footer {
+    animation: ptEnterBack var(--pt-enter-duration) var(--pt-ease) both;
+  }
+  html.pt-leaving-forward body > header,
+  html.pt-leaving-forward body > main,
+  html.pt-leaving-forward body > footer {
+    animation: ptLeaveForward var(--pt-exit-duration) ease both;
+    pointer-events: none;
+  }
+  html.pt-leaving-back body > header,
+  html.pt-leaving-back body > main,
+  html.pt-leaving-back body > footer {
+    animation: ptLeaveBack var(--pt-exit-duration) ease both;
+    pointer-events: none;
+  }
+  .pt-section-settle {
+    animation: ptSectionSettle 220ms var(--pt-ease) both;
+  }
+}
+
+@keyframes ptEnterForward {
+  from { opacity: 0; transform: translate3d(var(--pt-enter-shift), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ptEnterBack {
+  from { opacity: 0; transform: translate3d(calc(var(--pt-enter-shift) * -1), 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ptLeaveForward {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(calc(var(--pt-enter-shift) * -1), 0, 0); }
+}
+@keyframes ptLeaveBack {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(var(--pt-enter-shift), 0, 0); }
+}
+@keyframes ptSectionSettle {
+  from { opacity: .55; transform: translate3d(0, 7px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.pt-enter-forward body > header,
+  html.pt-enter-forward body > main,
+  html.pt-enter-forward body > footer,
+  html.pt-enter-back body > header,
+  html.pt-enter-back body > main,
+  html.pt-enter-back body > footer,
+  html.pt-leaving-forward body > header,
+  html.pt-leaving-forward body > main,
+  html.pt-leaving-forward body > footer,
+  html.pt-leaving-back body > header,
+  html.pt-leaving-back body > main,
+  html.pt-leaving-back body > footer,
+  .pt-section-settle {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  body > header,
+  body > main,
+  body > footer {
+    transform: none !important;
+  }
+}

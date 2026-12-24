@@ -1,0 +1,895 @@
+{
+  "schema_version": "1.0",
+  "engine": {
+    "name": "页律论文排版引擎",
+    "version": "1.0.0",
+    "duration_ms": 258
+  },
+  "generated_at": "2026-12-22T12:37:56+08:00",
+  "source": {
+    "filename": "示例论文_未排版原稿.docx",
+    "format": "docx",
+    "size_bytes": 164410,
+    "sha256": "f49b57f9034b9ae3cb5ad77757c6ee6cc93c8c8a8eb4ae1ba7696736bbe98b41"
+  },
+  "output": {
+    "filename": "示例论文_一键排版成稿.docx",
+    "size_bytes": 374612,
+    "sha256": "0ea494ea14f1b93f016db29b3a0905fad2c262f294b75fb31f2b899e4d01de7f",
+    "download_name": "示例论文_一键排版成稿.docx"
+  },
+  "ruleset": {
+    "id": "jishou-business-undergraduate-thesis",
+    "title": "吉首大学商学院本科生毕业论文格式规范",
+    "version": "2026.12",
+    "sha256": "82f14f457156523073b4b76e00f2bddfea2150773148b5e273bf1a837450fc20",
+    "total_rules": 61,
+    "automatable_rules": 56,
+    "applied_count": 55
+  },
+  "rule_profile": {
+    "id": null,
+    "name": "内置默认",
+    "builtin": true,
+    "overrides_count": 0,
+    "custom_checks_count": 0
+  },
+  "document": {
+    "title": "零售企业数字化转型的运营效率研究",
+    "subtitle": "——以A连锁零售企业为例",
+    "title_full": "零售企业数字化转型的运营效率研究——以A连锁零售企业为例",
+    "author": "示例学生",
+    "metadata": {
+      "title": "零售企业数字化转型的运营效率研究——以A连锁零售企业为例",
+      "author": "示例学生",
+      "student_id": "0000000000",
+      "college": "商学院",
+      "major_grade": "工商管理专业2022级",
+      "advisor": "示例教师",
+      "advisor_title": "教授",
+      "date": "2026年5月"
+    },
+    "statistics": {
+      "cjk_chars": 8503,
+      "latin_words": 228,
+      "body_paragraphs": 44,
+      "h1": 7,
+      "h2": 23,
+      "h3": 25,
+      "tables": 1,
+      "table_rows": 6,
+      "figures": 1,
+      "references": 12,
+      "citations": 14,
+      "toc_entries": 34,
+      "cn_abstract_chars": 295,
+      "cn_keywords": 4,
+      "en_keywords": 4
+    }
+  },
+  "applied": [
+    {
+      "id": "page.paper",
+      "category": "page",
+      "title": "页面尺寸",
+      "detail": "已设为 21 × 29.7 cm（11906 × 16838 twips），纵向。",
+      "automation": "automatic"
+    },
+    {
+      "id": "page.margins",
+      "category": "page",
+      "title": "页边距",
+      "detail": "上 2.54 cm、下 2.54 cm，左 3.17 cm、右 3.17 cm，装订线 0 cm。",
+      "automation": "automatic"
+    },
+    {
+      "id": "page.header_footer_distance",
+      "category": "page",
+      "title": "页眉、页脚距边界",
+      "detail": "页眉 1.5 cm、页脚 1.75 cm（距页面边界）。",
+      "automation": "automatic"
+    },
+    {
+      "id": "page.header_clean",
+      "category": "page",
+      "title": "空白页眉，说明文字不进入成稿",
+      "detail": "已移除模板及原稿的页眉引用，成稿页眉为空白；红色格式说明不进入论文。",
+      "automation": "automatic"
+    },
+    {
+      "id": "page.numbering",
+      "category": "page",
+      "title": "页脚居中页码，封面不编号",
+      "detail": "封面无页码；目录起在页脚居中显示 PAGE 域，小五号 Times New Roman，页码自 1 起连续。",
+      "automation": "automatic"
+    },
+    {
+      "id": "typography.default_fonts",
+      "category": "typography",
+      "title": "中文宋体、西文 Times New Roman、黑色字",
+      "detail": "中文字体按角色统一为宋体 / 黑体；西文与阿拉伯数字用 Times New Roman；全文字色为黑色。",
+      "automation": "automatic"
+    },
+    {
+      "id": "cover.brand",
+      "category": "cover",
+      "title": "商学院模板封面版式",
+      "detail": "已按封面模板重建独立封面：校徽与校名题字、“本科生毕业论文”、信息填写栏及页底“吉首大学教务处制”。",
+      "automation": "automatic"
+    },
+    {
+      "id": "cover.fields_style",
+      "category": "cover",
+      "title": "封面栏目与填写文字",
+      "detail": "封面栏目宋体 18 磅加粗，填写值宋体 18 磅常规，下划线填写栏统一。",
+      "automation": "automatic"
+    },
+    {
+      "id": "cover.metadata_fill",
+      "category": "cover",
+      "title": "封面信息栏自动填入",
+      "detail": "已写入 8/8 项：题目、作者、学号、所属学院、专业年级、指导教师、职称、完成时间。",
+      "automation": "automatic"
+    },
+    {
+      "id": "toc.title",
+      "category": "toc",
+      "title": "目录标题",
+      "detail": "“目　　录”已另起一页，居中，16 磅 黑体，行距 35 磅。",
+      "automation": "automatic"
+    },
+    {
+      "id": "toc.entries_font",
+      "category": "toc",
+      "title": "目录条目字体字号",
+      "detail": "目录 34 条，条目用 12 磅 宋体 / Times New Roman、固定行距 30 磅；二级条目缩进 2 字符。",
+      "automation": "automatic"
+    },
+    {
+      "id": "toc.levels",
+      "category": "toc",
+      "title": "目录只收录到二级标题",
+      "detail": "按顺序收录到二级标题，共 34 条；三级标题不进入目录。",
+      "automation": "automatic"
+    },
+    {
+      "id": "toc.leaders_pages",
+      "category": "toc",
+      "title": "点线引导与右对齐页码",
+      "detail": "已插入点线右对齐页码，并由 Microsoft Word 更新书签引用域；34/34 条页码已解析。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_title",
+      "category": "front",
+      "title": "中文主标题",
+      "detail": "“零售企业数字化转型的运营效率研究”用小二号黑体居中，不缩进；主标题 16 个汉字。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_subtitle",
+      "category": "front",
+      "title": "中文副标题（条件规则）",
+      "detail": "副标题另起一行，小三号宋体居中，以“——”开头。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_author",
+      "category": "front",
+      "title": "中文作者署名",
+      "detail": "作者“示例学生”用四号宋体居中。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_affiliation",
+      "category": "front",
+      "title": "中文作者单位",
+      "detail": "单位“（吉首大学 商学院，湖南 吉首 416000）”用小四号宋体居中。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_abstract_label",
+      "category": "front",
+      "title": "中文摘要引导词",
+      "detail": "“摘要：”用小四号黑体，与摘要正文同段，段首缩进 2 字符。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_abstract_body",
+      "category": "front",
+      "title": "中文摘要正文",
+      "detail": "摘要正文 295 个汉字，用五号宋体，固定行距 20 磅，段前段后 0。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.cn_keywords",
+      "category": "front",
+      "title": "中文关键词",
+      "detail": "已规范“关键词：”标签及分号，小四号黑体标签 + 五号宋体术语，共 4 个关键词。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_title",
+      "category": "front",
+      "title": "英文主标题",
+      "detail": "英文主标题用三号 Times New Roman、加粗、居中。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_subtitle",
+      "category": "front",
+      "title": "英文副标题（条件规则）",
+      "detail": "英文副标题用小三号 Times New Roman 居中不加粗，其后留 1 个空行。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_author",
+      "category": "front",
+      "title": "英文作者署名",
+      "detail": "英文署名“1”用四号 Times New Roman 居中。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_affiliation",
+      "category": "front",
+      "title": "英文作者单位",
+      "detail": "英文单位用小四号 Times New Roman 居中。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_abstract_label",
+      "category": "front",
+      "title": "英文摘要引导词",
+      "detail": "“Abstract:”用小四号 Times New Roman 加粗，仅首字母大写，与正文同段。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_abstract_body",
+      "category": "front",
+      "title": "英文摘要正文",
+      "detail": "英文摘要 164 个英文词，用小四号 Times New Roman 常规体、固定行距 20 磅。",
+      "automation": "automatic"
+    },
+    {
+      "id": "front.en_keywords",
+      "category": "front",
+      "title": "英文关键词",
+      "detail": "标签统一为“Key words:”并加粗；4 个关键词用英文分号和小四号 Times New Roman 常规体排印。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.text_font",
+      "category": "body",
+      "title": "正文文字字体字号",
+      "detail": "44 个正文自然段统一为 12 磅 宋体 / Times New Roman、黑色；已清除原有字体、字号、颜色、下划线等直接格式。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.first_line_indent",
+      "category": "body",
+      "title": "正文首行缩进 2 字符",
+      "detail": "正文自然段首行缩进 2 字符（24 pt），左右缩进为 0；清除手工空格缩进。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.alignment",
+      "category": "body",
+      "title": "正文两端对齐、固定行距 20 磅",
+      "detail": "正文两端对齐，行距固定值 20 磅，段前 0、段后 0，关闭网格对齐。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.h1",
+      "category": "body",
+      "title": "一级标题",
+      "detail": "7 个一级标题：15 磅 黑体常规，居左，首行缩进 2 字符，行距 20 磅，独立成段。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.h2",
+      "category": "body",
+      "title": "二级标题",
+      "detail": "23 个二级标题：14 磅 黑体常规，居左，首行缩进 2 字符，行距 20 磅，统一全角中文序号。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.h3",
+      "category": "body",
+      "title": "三级标题与句读",
+      "detail": "25 个三级标题：12 磅 黑体常规，居左，首行缩进 2 字符，行距 20 磅，阿拉伯数字后用英文句点，其中 22 个为标题后同段接排正文；按单独成段/后接正文分别处理句号。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.h1_spacing",
+      "category": "body",
+      "title": "一级标题之间空一行",
+      "detail": "自第二个一级标题起，每个一级标题前保留一个空行；第一个一级标题前不加。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.citations",
+      "category": "body",
+      "title": "正文引用标注设为上标",
+      "detail": "已将正文中 14 处方括号文献序号设为上标，并按正文首次引用顺序自动编号：共 12 篇被引文献；同一文献重复引用沿用首次编号。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.three_line",
+      "category": "tables",
+      "title": "所有表格改为三线表",
+      "detail": "1 张表已改为三线表：顶线、底线 1.5 pt，表头下分隔线 0.75 pt；竖线、左右框线、内部横线、底纹全部清除，表头跨页重复。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.font",
+      "category": "tables",
+      "title": "表头与表内文字",
+      "detail": "表内 30 个单元格文字统一为五号宋体 / Times New Roman、黑色、固定行距 20 磅。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.alignment",
+      "category": "tables",
+      "title": "表头、数据居中，单位居右",
+      "detail": "表内各单元格水平及垂直居中；单位信息放在表题行右侧。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.caption",
+      "category": "tables",
+      "title": "表题在表上方",
+      "detail": "1 个表题置于表格上方：表号居左、表名居中、单位居右（其中 1 个含单位）。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.source_note",
+      "category": "tables",
+      "title": "资料来源置于表下",
+      "detail": "1 条资料来源注记紧跟表下，用五号宋体、左对齐。",
+      "automation": "automatic"
+    },
+    {
+      "id": "tables.spacing",
+      "category": "tables",
+      "title": "表格与上下正文各空一行",
+      "detail": "表格整体已在相邻正文之间保留一个空行。",
+      "automation": "automatic"
+    },
+    {
+      "id": "figures.position",
+      "category": "figures",
+      "title": "插图居中、保留原图",
+      "detail": "1 幅插图已独立成段并居中；原图尺寸、像素与嵌入对象均保留。",
+      "automation": "automatic"
+    },
+    {
+      "id": "figures.caption",
+      "category": "figures",
+      "title": "图名在图下、居中",
+      "detail": "1 个图名已置于图下，居中，五号宋体 / Times New Roman。",
+      "automation": "automatic"
+    },
+    {
+      "id": "figures.spacing",
+      "category": "figures",
+      "title": "插图与上下正文各空一行",
+      "detail": "插图整体已在相邻正文之间保留一个空行。",
+      "automation": "automatic"
+    },
+    {
+      "id": "back.ack_spacing",
+      "category": "back",
+      "title": "致谢前后留空行",
+      "detail": "最后正文与致谢之间、致谢与参考文献之间各留一个空行。",
+      "automation": "automatic"
+    },
+    {
+      "id": "back.ack_style",
+      "category": "back",
+      "title": "致谢段落",
+      "detail": "致谢与“致谢：”标签同段为四号宋体、首行缩进 2 字符、固定行距 20 磅，共 36 个汉字。",
+      "automation": "automatic"
+    },
+    {
+      "id": "back.refs_heading",
+      "category": "back",
+      "title": "参考文献标题",
+      "detail": "参考文献标题“参考文献：”用 12 磅 黑体，居左，不缩进。",
+      "automation": "automatic"
+    },
+    {
+      "id": "back.refs_entries",
+      "category": "back",
+      "title": "参考文献条目",
+      "detail": "12 条参考文献已按正文首次引用顺序重排并统一编号：10.5 磅 宋体 / Times New Roman、固定行距 20 磅、黑色、无首行缩进。",
+      "automation": "automatic"
+    },
+    {
+      "id": "back.refs_first_citation_order",
+      "category": "back",
+      "title": "参考文献按首次引用顺序编号与排序",
+      "detail": "已按正文首次引用顺序重排文献表并统一编号：从 [1] 开始，共 12 篇被引文献；同一文献重复引用沿用首次编号；未引用条目保留在文献表末尾并提示核对。",
+      "automation": "automatic"
+    },
+    {
+      "id": "checks.min_words",
+      "category": "checks",
+      "title": "全文不少于 8000 字",
+      "detail": "全文语义内容汉字数 8503，达到不少于 8000 字的要求（保守统计，不含目录重复项）。",
+      "automation": "validate"
+    },
+    {
+      "id": "checks.title_length",
+      "category": "checks",
+      "title": "中文题目一般不超过 20 字",
+      "detail": "中文主标题 16 个汉字，未超过 20 字建议上限。",
+      "automation": "validate"
+    },
+    {
+      "id": "checks.cn_keywords_count",
+      "category": "checks",
+      "title": "中文关键词 3～5 个",
+      "detail": "识别到 4 个中文关键词，在 3～5 个范围内，并已用“；”分隔。",
+      "automation": "validate"
+    },
+    {
+      "id": "checks.ack_length",
+      "category": "checks",
+      "title": "致谢不超过 50 字",
+      "detail": "致谢正文 36 个汉字，不超过 50 字。",
+      "automation": "validate"
+    },
+    {
+      "id": "checks.refs_count",
+      "category": "checks",
+      "title": "参考文献不少于 10 篇",
+      "detail": "共识别 12 条参考文献，不少于 10 篇。",
+      "automation": "validate"
+    },
+    {
+      "id": "checks.citation_order",
+      "category": "checks",
+      "title": "引用标注顺序与文献对应",
+      "detail": "正文 14 处引用按首次出现顺序为 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]，与文献表编号一一对应，无缺号、无未引用条目。",
+      "automation": "validate"
+    }
+  ],
+  "manual": [
+    {
+      "id": "cover.verify",
+      "title": "核对封面信息",
+      "detail": "程序从原稿提取并写入：题目：零售企业数字化转型的运营效率研究——以A连锁零售企业为例；作者：示例学生；学号：0000000000；所属学院：商学院；专业年级：工商管理专业2022级；指导教师：示例教师；职称：教授；完成时间：2026年5月。",
+      "action": "打开成稿，逐项核对姓名、学号、专业年级、指导教师及职称、完成日期；信息有误可直接在封面修改。",
+      "level": "review",
+      "category": "cover"
+    },
+    {
+      "id": "title.subtitle",
+      "title": "核对主、副标题的拆分",
+      "detail": "程序按破折号自动拆分了主标题与副标题，并分别套用字号；不以冒号等其他符号猜测副标题。",
+      "action": "请确认拆分位置正确；若误拆，可调整原稿题目中的破折号后重新排版。",
+      "level": "review",
+      "category": "front"
+    },
+    {
+      "id": "cn_abstract.content",
+      "title": "人工确认中文摘要的内容与篇幅",
+      "detail": "已识别摘要正文 295 个汉字，在建议的 200～400 字长度区间内。模板建议约 300 字，并应包含写作目的、意义、研究方法、研究过程、主体内容、结论及创新点。",
+      "action": "通读摘要，确认要素完整、表述准确、无错别字；程序只负责格式，不评价内容质量。",
+      "level": "review",
+      "category": "front"
+    },
+    {
+      "id": "en.language",
+      "title": "人工校核英文摘要、关键词的翻译与大小写",
+      "detail": "识别到 164 个英文摘要词、4 个英文关键词（retail enterprises；digital transformation；operational efficiency；chain operation）。 程序统一了“Abstract:”“Key words:”标签和分号，但保留关键词原大小写，未自动改单复数或翻译。",
+      "action": "请核对英文摘要与中文摘要内容一致、语法准确；关键词除专有名词外用小写，并与中文关键词一一对应。",
+      "level": "review",
+      "category": "front"
+    },
+    {
+      "id": "figures.text",
+      "title": "确认图中文字为五号宋体",
+      "detail": "成稿保留了 1 幅插图的原始图像或嵌入对象，只调整了图片居中与图名。位图、截图和嵌入图表中的文字无法在 Word 中安全地逐字改字体。",
+      "action": "在 Word 中放大检查图内标签、坐标轴、图例是否为五号（10.5 pt）宋体；如不符合，请在原始绘图工具中修改字号字体后替换图片。",
+      "level": "review",
+      "category": "figures"
+    },
+    {
+      "id": "references.accuracy",
+      "title": "核对参考文献著录内容与真伪",
+      "detail": "已统一条目版式并按正文首次引用顺序重排、编号 12 条；识别到类型标志：[M]×2、[J]×5、[D]×2、[N]×1、[R]×1、[EB/OL]×1。程序不改写作者、出版社、年卷期、页码或网址。",
+      "action": "逐条核对文献真实存在且可溯源；按模板检查 [M]/[J]/[N]/[D]/[EB/OL] 等类型标志、出版信息、起止页码与网址；所引作者只列前三名，超过三名在第三作者后写“，等”。",
+      "level": "review",
+      "category": "back"
+    },
+    {
+      "id": "citations.correspondence",
+      "title": "核对正文引用、观点与文献的对应关系",
+      "detail": "已将正文 14 处引用设为上标并按首次引用顺序编号；顺序审计通过：首次引用顺序 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]，文献表编号与之一一对应，重复引用沿用首次编号。 上标格式不能证明引文真实支持相应论述。",
+      "action": "按正文引用顺序核对每条文献是否确实支撑该处观点、作者年份与文献表是否一致；如顺序或编号有误，请修正原稿后重新排版。",
+      "level": "review",
+      "category": "back"
+    },
+    {
+      "id": "ack.content",
+      "title": "确认致谢对象与措辞",
+      "detail": "致谢正文 36 个汉字，长度校验通过。",
+      "action": "核对被致谢的姓名、称谓与措辞是否准确；程序不做事实核验。",
+      "level": "info",
+      "category": "back"
+    }
+  ],
+  "suggestions": [
+    {
+      "id": "toc.builtin",
+      "title": "目录页码已由内置分页引擎写入",
+      "detail": "当前环境没有 Microsoft Word，目录页码按模板的 21 × 29.7 cm 页面、字号、行距和图表尺寸自动计算并写入成稿。",
+      "action": "一般可直接使用；如更换了字体、手动改动了版式或内容，请在 WPS/Word 中更新目录域以重新分页。",
+      "category": "toc"
+    }
+  ],
+  "validation": {
+    "text": {
+      "cjk_chars": 8503,
+      "latin_words": 228,
+      "counted_text_units": 179,
+      "method": "按语义内容统计汉字字符（不含标点、空白、目录重复项及英文单词字母）"
+    },
+    "title_chars": {
+      "count": 16,
+      "max": 20,
+      "passed": true
+    },
+    "cn_abstract": {
+      "chars": 295,
+      "target": 300,
+      "acceptable_range": [
+        200,
+        400
+      ],
+      "length_in_range": true
+    },
+    "cn_keywords": {
+      "count": 4,
+      "min": 3,
+      "max": 5,
+      "passed": true,
+      "terms": [
+        "零售企业",
+        "数字化转型",
+        "运营效率",
+        "连锁经营"
+      ]
+    },
+    "en_keywords": {
+      "count": 4,
+      "terms": [
+        "retail enterprises",
+        "digital transformation",
+        "operational efficiency",
+        "chain operation"
+      ]
+    },
+    "ack": {
+      "present": true,
+      "chars": 36,
+      "max": 50,
+      "passed": true
+    },
+    "references": {
+      "count": 12,
+      "min": 10,
+      "passed": true
+    },
+    "word_count": {
+      "cjk_chars": 8503,
+      "min": 8000,
+      "passed": true
+    },
+    "citations": {
+      "markers": 14,
+      "citation_sequence": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        11,
+        10
+      ],
+      "first_use_order": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "reference_numbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "missing_in_references": [],
+      "uncited_references": [],
+      "ascending_first_use": true,
+      "starts_at_one": true,
+      "sequential_from_one": true,
+      "duplicate_reference_numbers": false,
+      "duplicate_citation_consistent": true,
+      "reference_order_matches": true,
+      "unnumbered_reference_entries": 0,
+      "passed": true
+    }
+  },
+  "toc": {
+    "refreshed": true,
+    "engine": "内置分页引擎",
+    "entries": [
+      {
+        "title": "摘要",
+        "level": 1,
+        "page": "3",
+        "resolved": true,
+        "bookmark": "_YlToc001"
+      },
+      {
+        "title": "Abstract",
+        "level": 1,
+        "page": "3",
+        "resolved": true,
+        "bookmark": "_YlToc002"
+      },
+      {
+        "title": "一、绪论",
+        "level": 1,
+        "page": "4",
+        "resolved": true,
+        "bookmark": "_YlToc003"
+      },
+      {
+        "title": "（一）研究背景",
+        "level": 2,
+        "page": "4",
+        "resolved": true,
+        "bookmark": "_YlToc004"
+      },
+      {
+        "title": "（二）研究意义",
+        "level": 2,
+        "page": "4",
+        "resolved": true,
+        "bookmark": "_YlToc005"
+      },
+      {
+        "title": "（三）研究内容与方法",
+        "level": 2,
+        "page": "4",
+        "resolved": true,
+        "bookmark": "_YlToc006"
+      },
+      {
+        "title": "二、概念界定与理论基础",
+        "level": 1,
+        "page": "5",
+        "resolved": true,
+        "bookmark": "_YlToc007"
+      },
+      {
+        "title": "（一）核心概念",
+        "level": 2,
+        "page": "5",
+        "resolved": true,
+        "bookmark": "_YlToc008"
+      },
+      {
+        "title": "（二）理论基础",
+        "level": 2,
+        "page": "5",
+        "resolved": true,
+        "bookmark": "_YlToc009"
+      },
+      {
+        "title": "（三）文献综述",
+        "level": 2,
+        "page": "6",
+        "resolved": true,
+        "bookmark": "_YlToc010"
+      },
+      {
+        "title": "三、A连锁零售企业数字化转型现状",
+        "level": 1,
+        "page": "6",
+        "resolved": true,
+        "bookmark": "_YlToc011"
+      },
+      {
+        "title": "（一）企业概况",
+        "level": 2,
+        "page": "6",
+        "resolved": true,
+        "bookmark": "_YlToc012"
+      },
+      {
+        "title": "（二）数字化转型历程",
+        "level": 2,
+        "page": "7",
+        "resolved": true,
+        "bookmark": "_YlToc013"
+      },
+      {
+        "title": "（三）主要数字化举措",
+        "level": 2,
+        "page": "7",
+        "resolved": true,
+        "bookmark": "_YlToc014"
+      },
+      {
+        "title": "四、数字化转型提升运营效率的机制分析",
+        "level": 1,
+        "page": "8",
+        "resolved": true,
+        "bookmark": "_YlToc015"
+      },
+      {
+        "title": "（一）需求预测与库存优化",
+        "level": 2,
+        "page": "8",
+        "resolved": true,
+        "bookmark": "_YlToc016"
+      },
+      {
+        "title": "（二）全渠道履约与交易效率",
+        "level": 2,
+        "page": "8",
+        "resolved": true,
+        "bookmark": "_YlToc017"
+      },
+      {
+        "title": "（三）精准营销与顾客价值",
+        "level": 2,
+        "page": "9",
+        "resolved": true,
+        "bookmark": "_YlToc018"
+      },
+      {
+        "title": "（四）组织协同与管理效率",
+        "level": 2,
+        "page": "9",
+        "resolved": true,
+        "bookmark": "_YlToc019"
+      },
+      {
+        "title": "五、运营效率变化及问题分析",
+        "level": 1,
+        "page": "10",
+        "resolved": true,
+        "bookmark": "_YlToc020"
+      },
+      {
+        "title": "（一）评价指标与数据说明",
+        "level": 2,
+        "page": "10",
+        "resolved": true,
+        "bookmark": "_YlToc021"
+      },
+      {
+        "title": "（二）运营效率的纵向变化",
+        "level": 2,
+        "page": "10",
+        "resolved": true,
+        "bookmark": "_YlToc022"
+      },
+      {
+        "title": "（三）转型过程中存在的主要问题",
+        "level": 2,
+        "page": "11",
+        "resolved": true,
+        "bookmark": "_YlToc023"
+      },
+      {
+        "title": "六、提升运营效率的对策建议",
+        "level": 1,
+        "page": "11",
+        "resolved": true,
+        "bookmark": "_YlToc024"
+      },
+      {
+        "title": "（一）夯实数据治理基础",
+        "level": 2,
+        "page": "11",
+        "resolved": true,
+        "bookmark": "_YlToc025"
+      },
+      {
+        "title": "（二）推进业务流程再造",
+        "level": 2,
+        "page": "12",
+        "resolved": true,
+        "bookmark": "_YlToc026"
+      },
+      {
+        "title": "（三）优化全渠道履约体系",
+        "level": 2,
+        "page": "12",
+        "resolved": true,
+        "bookmark": "_YlToc027"
+      },
+      {
+        "title": "（四）培育数字人才与敏捷组织",
+        "level": 2,
+        "page": "12",
+        "resolved": true,
+        "bookmark": "_YlToc028"
+      },
+      {
+        "title": "（五）完善效率评价与激励机制",
+        "level": 2,
+        "page": "13",
+        "resolved": true,
+        "bookmark": "_YlToc029"
+      },
+      {
+        "title": "七、研究结论与展望",
+        "level": 1,
+        "page": "13",
+        "resolved": true,
+        "bookmark": "_YlToc030"
+      },
+      {
+        "title": "（一）研究结论",
+        "level": 2,
+        "page": "13",
+        "resolved": true,
+        "bookmark": "_YlToc031"
+      },
+      {
+        "title": "（二）研究不足与展望",
+        "level": 2,
+        "page": "13",
+        "resolved": true,
+        "bookmark": "_YlToc032"
+      },
+      {
+        "title": "致谢",
+        "level": 1,
+        "page": "14",
+        "resolved": true,
+        "bookmark": "_YlToc033"
+      },
+      {
+        "title": "参考文献",
+        "level": 1,
+        "page": "14",
+        "resolved": true,
+        "bookmark": "_YlToc034"
+      }
+    ],
+    "pages_resolved": 34,
+    "pages_total": 34,
+    "reason": "目录页码由内置分页引擎按模板版式计算。"
+  }
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4efe5">
+  <meta name="description" content="页律内置规则集：按板块快速查看论文排版的全部规则、自动执行项与人工核对项。">
+  <title>页律 · 内置规则集</title>
+  <link rel="icon" type="image/png" href="/assets/jishou-emblem.png">
+  <link rel="stylesheet" href="/static/rules.css?v=2.1.0-r6">
+  <link rel="stylesheet" href="/static/page-transitions.css?v=2.1.0-r6">
+  <link rel="stylesheet" href="/static/interaction-feedback.css?v=2.1.0-r6">
+  <script src="/static/page-transitions.js?v=2.1.0-r6"></script>
+</head>
+<body>
+  <header class="rb-header">
+    <div class="rb-header-inner">
+      <a class="rb-brand" href="/" aria-label="返回页律" data-page-back>
+        <span class="rb-mark" aria-hidden="true">页</span>
+        <span class="rb-brand-words"><strong>页律</strong><small>THESIS STUDIO</small></span>
+      </a>
+      <a class="rb-back" id="rbBack" href="/" data-page-back>← 返回页律</a>
+    </div>
+  </header>
+
+  <main class="rb-main">
+    <section class="rb-hero" aria-labelledby="rbHeading">
+      <p class="rb-eyebrow"><span></span>THE RULEBOOK · 内置规范</p>
+      <h1 id="rbHeading">模板的细节，<br><span>已经写进规则里。</span></h1>
+      <p class="rb-lead">规则不是照着示例论文的表面样子抄下来的。模板是一份带红、蓝批注的旧版文档，我们对照批注、原始页面 XML 与页脚域逐条提取；批注与旧示例冲突时，以批注为准。</p>
+      <div class="rb-stats" aria-label="规则集统计">
+        <div><strong id="rbTotal">—</strong><span>条结构化规则</span></div>
+        <div><strong id="rbAuto">—</strong><span>项可自动执行或校验</span></div>
+        <div><strong id="rbCats">—</strong><span>个规范板块</span></div>
+      </div>
+    </section>
+
+    <section class="rb-browser" aria-labelledby="rbBrowseHeading">
+      <div class="rb-browser-head">
+        <div>
+          <p class="rb-kicker">QUICK BROWSE</p>
+          <h2 id="rbBrowseHeading">按板块扫读</h2>
+        </div>
+        <p class="rb-hint">点击任一板块，查看该板块的完整内置规范</p>
+      </div>
+      <div class="rb-categories" id="rbCategories" role="tablist" aria-label="规范板块"></div>
+      <section class="rb-panel" id="rbPanel" role="tabpanel" aria-live="polite">
+        <header class="rb-panel-head">
+          <div class="rb-panel-title">
+            <p class="rb-panel-index" id="rbPanelIndex"></p>
+            <h2 id="rbPanelTitle"></h2>
+            <p class="rb-panel-specimen" id="rbPanelSpecimen"></p>
+          </div>
+          <div class="rb-panel-meta"><span id="rbPanelCount"></span><span id="rbPanelAuto"></span></div>
+        </header>
+        <div class="rb-panel-tools">
+          <span id="rbPanelSummary"></span>
+          <button type="button" class="rb-toggle-all" id="rbToggleAll" aria-expanded="false">展开全部规则</button>
+        </div>
+        <div class="rb-rules" id="rbRules"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="rb-footer">
+    <span>规则来源：吉首大学商学院本科毕业论文格式模板（10 页）</span>
+    <span>页律 · 手机版 v2.0.0 · 规则集 v<span id="rbVersion">2026.12</span></span>
+    <span class="rb-copyright">© 2026 Xiaochen（晓尘） · <a href="/license">MIT License</a></span>
+  </footer>
+  <script src="/static/rules.js?v=2.1.0-r6" defer></script>
+</body>
+</html>

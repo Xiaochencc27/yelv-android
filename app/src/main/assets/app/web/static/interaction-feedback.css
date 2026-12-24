@@ -1,0 +1,39 @@
+/* Remove the Android WebView blue tap highlight and keep a short, non-layout press state. */
+html,
+body,
+*,
+*::before,
+*::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Touch/click focus must not paint the browser's default blue outline. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+a,
+button,
+summary,
+[role="button"],
+.custom-toggle {
+  touch-action: manipulation;
+}
+
+:where(a, button, summary, [role="button"], .custom-toggle) {
+  transition: opacity .12s ease;
+}
+
+a:active,
+button:active:not(:disabled),
+summary:active,
+[role="button"]:active,
+.custom-toggle:active {
+  opacity: .78;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(a, button, summary, [role="button"], .custom-toggle) {
+    transition-duration: .001ms !important;
+  }
+}

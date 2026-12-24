@@ -1,0 +1,1018 @@
+{
+  "schema_version": "1.0",
+  "id": "jishou-business-undergraduate-thesis",
+  "title": "吉首大学商学院本科生毕业论文格式规范",
+  "short_title": "商学院本科毕业论文格式",
+  "version": "2026.12",
+  "source": {
+    "file_name": "商学院论文格式模板.doc",
+    "format": "Word 97-2003 复合文档（WPS 生成），10 页",
+    "sha256": "82f14f457156523073b4b76e00f2bddfea2150773148b5e273bf1a837450fc20",
+    "notes": "模板为带红、蓝批注的示例论文。红色下划线文字和蓝色文字是编辑指令，不是论文正文；批注与旧示例的原始格式冲突时，以批注为准。原始页面参数、域、样式仅用于批注未覆盖或可相互印证的规则。"
+  },
+  "units": {
+    "pt_per_inch": 72,
+    "twips_per_inch": 1440,
+    "east_asian_fonts": {
+      "body": "宋体",
+      "heading": "黑体"
+    },
+    "latin_font": "Times New Roman"
+  },
+  "font_sizes_pt": {
+    "小二": 18.0,
+    "三号": 16.0,
+    "小三": 15.0,
+    "四号": 14.0,
+    "小四": 12.0,
+    "五号": 10.5,
+    "小五": 9.0
+  },
+  "categories": [
+    {
+      "id": "page",
+      "name": "页面与页码",
+      "index": "01"
+    },
+    {
+      "id": "typography",
+      "name": "全局字体约定",
+      "index": "02"
+    },
+    {
+      "id": "cover",
+      "name": "封面",
+      "index": "03"
+    },
+    {
+      "id": "toc",
+      "name": "目录",
+      "index": "04"
+    },
+    {
+      "id": "front",
+      "name": "题名、摘要与关键词",
+      "index": "05"
+    },
+    {
+      "id": "body",
+      "name": "正文与标题层级",
+      "index": "06"
+    },
+    {
+      "id": "tables",
+      "name": "表格",
+      "index": "07"
+    },
+    {
+      "id": "figures",
+      "name": "插图",
+      "index": "08"
+    },
+    {
+      "id": "back",
+      "name": "致谢与参考文献",
+      "index": "09"
+    },
+    {
+      "id": "checks",
+      "name": "内容规范校验",
+      "index": "10"
+    },
+    {
+      "id": "custom",
+      "name": "自定义排版",
+      "index": "11"
+    }
+  ],
+  "rules": [
+    {
+      "id": "page.paper",
+      "category": "page",
+      "title": "页面尺寸",
+      "automation": "automatic",
+      "statement": "默认 A4（宽 21.0 cm、高 29.7 cm）；宽度和高度可在自定义模板中调整，宽大于高时自动横向。",
+      "spec": {
+        "width_cm": 21.0,
+        "height_cm": 29.7,
+        "width_twips": 11906,
+        "height_twips": 16838,
+        "orientation": "portrait"
+      },
+      "provenance": "默认值来自原始文档 sectPr/pgSz：w=11906、h=16838 twips；自定义模板可覆盖宽高。"
+    },
+    {
+      "id": "page.margins",
+      "category": "page",
+      "title": "页边距",
+      "automation": "automatic",
+      "statement": "上、下页边距各 2.54 cm；左、右页边距各 3.17 cm；装订线 0 cm。",
+      "spec": {
+        "top_cm": 2.54,
+        "bottom_cm": 2.54,
+        "left_cm": 3.17,
+        "right_cm": 3.17,
+        "gutter_twips": 0,
+        "top_bottom_twips": 1440,
+        "left_right_twips": 1797
+      },
+      "provenance": "原始文档 sectPr/pgMar：top=bottom=1440、left=right=1797、gutter=0 twips。"
+    },
+    {
+      "id": "page.header_footer_distance",
+      "category": "page",
+      "title": "页眉、页脚距边界",
+      "automation": "automatic",
+      "statement": "页眉距上边界 1.50 cm，页脚距下边界 1.75 cm。",
+      "spec": {
+        "header_cm": 1.5,
+        "footer_cm": 1.75,
+        "header_twips": 851,
+        "footer_twips": 992
+      },
+      "provenance": "原始文档 sectPr/pgMar：header=851、footer=992 twips。"
+    },
+    {
+      "id": "page.header_clean",
+      "category": "page",
+      "title": "空白页眉，说明文字不进入成稿",
+      "automation": "automatic",
+      "statement": "模板页眉里的红色下划线文字是格式说明，不是论文页眉内容；成稿页眉应为空白，并清除原稿页眉页脚的干扰。",
+      "spec": {
+        "header": "empty"
+      },
+      "provenance": "原始 header1.xml 只含红色、加粗、带下划线的编辑批注；成品示例的页眉同样只有这些说明。"
+    },
+    {
+      "id": "page.numbering",
+      "category": "page",
+      "title": "页脚居中页码，封面不编号",
+      "automation": "automatic",
+      "statement": "封面不显示页码；自目录起在页脚居中显示阿拉伯数字页码，起始值为 1，后续连续编号。页码使用小五号 Times New Roman。",
+      "spec": {
+        "position": "center",
+        "format": "decimal",
+        "start": 1,
+        "cover_numbered": false,
+        "font": "Times New Roman",
+        "size_pt": 9.0,
+        "field": "PAGE"
+      },
+      "provenance": "批注“页码居中”；footer2.xml 使用 PAGE 域；sectPr/pgNumType start=0 且 titlePg，使实体封面为第 0 页不显示页码、目录页显示 1。成稿用分节实现同一显示效果。"
+    },
+    {
+      "id": "typography.default_fonts",
+      "category": "typography",
+      "title": "中文宋体、西文 Times New Roman、黑色字",
+      "automation": "automatic",
+      "statement": "中文如无单独要求一律用宋体；英文及阿拉伯数字用 Times New Roman；标题等单独规定的黑体、隶书等除外。全文文字统一为黑色，清除批注色、主题色、突出显示和字间距杂项。",
+      "spec": {
+        "cjk_default": "宋体",
+        "latin": "Times New Roman",
+        "color": "000000"
+      },
+      "provenance": "页眉批注及 docDefaults/rFonts；原始示例中的红、蓝字为说明或强调，不作为成稿颜色。"
+    },
+    {
+      "id": "cover.brand",
+      "category": "cover",
+      "title": "商学院模板封面版式",
+      "automation": "automatic",
+      "statement": "成稿自动生成独立封面：上方为吉首大学校徽与校名题字，中部为“本科生毕业论文”，下方为信息填写栏，页底居中为“吉首大学教务处制”。",
+      "spec": {
+        "heading": "本科生毕业论文",
+        "heading_font": "黑体",
+        "heading_size_pt": 51.0,
+        "heading_bold": true,
+        "issuer": "吉首大学教务处制",
+        "issuer_font": "隶书",
+        "issuer_size_pt": 21.0,
+        "issuer_bold": true,
+        "wordmark_asset": "web/assets/jishou-wordmark.png"
+      },
+      "provenance": "用户提供的封面模板第 1 页版式及原始段落、封面表格。"
+    },
+    {
+      "id": "cover.fields_style",
+      "category": "cover",
+      "title": "封面栏目与填写文字",
+      "automation": "automatic",
+      "statement": "封面栏目名为宋体小二号（18 pt）加粗；填写内容为宋体小二号（18 pt）常规字重，居中写在下划线上。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 18.0,
+        "labels_bold": true,
+        "values_bold": false
+      },
+      "provenance": "原始封面表格 rPr：栏目名 b=true；两处“宋体小二号字”提示及表格值；第 1 页渲染图。"
+    },
+    {
+      "id": "cover.metadata_fill",
+      "category": "cover",
+      "title": "封面信息栏自动填入",
+      "automation": "automatic",
+      "statement": "从原稿提取题目、作者、学号、所属学院、专业年级、指导教师、职称、完成时间并填入封面；缺失项留空，不编造个人信息。所属学院在原稿未注明时按本模板预设为“商学院”。",
+      "spec": {
+        "fields": [
+          "title",
+          "author",
+          "student_id",
+          "college",
+          "major_grade",
+          "advisor",
+          "advisor_title",
+          "date"
+        ],
+        "default_college": "商学院"
+      },
+      "provenance": "模板第 1 页栏目：题目、作者、学号、所属学院、专业年级、指导教师、职称、完成时间；示例值为指导性内容。"
+    },
+    {
+      "id": "toc.title",
+      "category": "toc",
+      "title": "目录标题",
+      "automation": "automatic",
+      "when": "always",
+      "statement": "目录另起一页；“目　　录”三号（16 pt）黑体、居中，两个汉字之间空 2 个字符。",
+      "spec": {
+        "text": "目　　录",
+        "font": "黑体",
+        "size_pt": 16.0,
+        "alignment": "center",
+        "gap_chars": 2,
+        "new_page": true,
+        "line_pt": 35.0
+      },
+      "provenance": "批注“用3号黑体字，中间空2字符”、“目录只需到二级标题”；原始 TOC 标题居中、行距固定值 35 磅。"
+    },
+    {
+      "id": "toc.entries_font",
+      "category": "toc",
+      "title": "目录条目字体字号",
+      "automation": "automatic",
+      "statement": "目录条目统一用小四号（12 pt）宋体，行距固定值 30 磅；二级条目左侧缩进 2 字符。",
+      "spec": {
+        "font": "宋体",
+        "latin": "Times New Roman",
+        "size_pt": 12.0,
+        "line_pt": 30.0,
+        "level2_left_chars": 2
+      },
+      "provenance": "批注“用小4号宋体字，下同”；原始 TOC1 段落行距 line=600 exact（30 pt）、TOC2 leftChars=200。"
+    },
+    {
+      "id": "toc.levels",
+      "category": "toc",
+      "title": "目录只收录到二级标题",
+      "automation": "automatic",
+      "statement": "目录依次收录摘要、Abstract、各一级标题及其下属二级标题、致谢、参考文献；三级标题不进入目录。",
+      "spec": {
+        "max_level": 2,
+        "include": [
+          "摘要",
+          "Abstract",
+          "heading1",
+          "heading2",
+          "致谢",
+          "参考文献"
+        ]
+      },
+      "provenance": "批注“目录只需到二级标题”及模板第 2 页目录示例。"
+    },
+    {
+      "id": "toc.leaders_pages",
+      "category": "toc",
+      "title": "点线引导与右对齐页码",
+      "automation": "automatic",
+      "statement": "目录条目与页码之间用点状前导线连接，页码右对齐到版心右边界；目录字段/引用域自动刷新为实际页码。",
+      "spec": {
+        "leader": "dot",
+        "page_alignment": "right",
+        "use_bookmarks": true
+      },
+      "provenance": "模板第 2 页目录视觉样式与模板自动目录结构；成品用书签 + PAGEREF 域生成实际页码。"
+    },
+    {
+      "id": "front.cn_title",
+      "category": "front",
+      "title": "中文主标题",
+      "automation": "automatic",
+      "statement": "论文题目用二号方案中的“小二号”黑体（18 pt），居中，不首行缩进；一般不超过 20 个汉字。",
+      "spec": {
+        "font": "黑体",
+        "size_pt": 18.0,
+        "alignment": "center",
+        "first_line_indent_chars": 0,
+        "max_recommended_chars": 20,
+        "bold": false
+      },
+      "provenance": "批注“用小2号黑体字，居中，一般不超过20字”；原始主标题 sz=36 半磅、黑体、居中。"
+    },
+    {
+      "id": "front.cn_subtitle",
+      "category": "front",
+      "title": "中文副标题（条件规则）",
+      "automation": "automatic",
+      "when": "subtitle_present",
+      "statement": "如有副标题，另起一行，用小三号（15 pt）宋体，居中，以破折号开头；不沿用主标题字号或黑体。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 15.0,
+        "alignment": "center",
+        "prefix": "——",
+        "new_line": true
+      },
+      "provenance": "批注“如果有副标题，换行，用小3号宋体字，居中，前加破折号”。"
+    },
+    {
+      "id": "front.cn_author",
+      "category": "front",
+      "title": "中文作者署名",
+      "automation": "automatic",
+      "statement": "作者姓名用四号（14 pt）宋体，居中。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 14.0,
+        "alignment": "center"
+      },
+      "provenance": "批注“用4号宋体字”；原始署名 sz=28 半磅、居中。"
+    },
+    {
+      "id": "front.cn_affiliation",
+      "category": "front",
+      "title": "中文作者单位",
+      "automation": "automatic",
+      "statement": "作者单位（学校、学院、城市、邮编）用小四号（12 pt）宋体，居中，放在作者下一行。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 12.0,
+        "alignment": "center"
+      },
+      "provenance": "批注“用小4号宋体字”及示例“（吉首大学 商学院，湖南 吉首 416000）”。"
+    },
+    {
+      "id": "front.cn_abstract_label",
+      "category": "front",
+      "title": "中文摘要引导词",
+      "automation": "automatic",
+      "statement": "“摘要：”用小四号（12 pt）黑体，写在摘要正文前，整段首行缩进 2 字符，不另设独占一行的小标题。",
+      "spec": {
+        "label": "摘要：",
+        "font": "黑体",
+        "size_pt": 12.0,
+        "bold": false,
+        "first_line_indent_chars": 2
+      },
+      "provenance": "批注“用小4号黑体字，首行缩进2字符”；原始摘要段落 firstLineChars=200。"
+    },
+    {
+      "id": "front.cn_abstract_body",
+      "category": "front",
+      "title": "中文摘要正文",
+      "automation": "automatic",
+      "statement": "摘要正文用五号（10.5 pt）宋体，与“摘要：”同段接排，行距固定值 20 磅，段前段后 0。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 10.5,
+        "line_pt": 20.0,
+        "before_pt": 0.0,
+        "after_pt": 0.0
+      },
+      "provenance": "批注“用5号宋体字”；原始摘要正文 sz=21 半磅、行距 exact 400。"
+    },
+    {
+      "id": "front.cn_keywords",
+      "category": "front",
+      "title": "中文关键词",
+      "automation": "automatic",
+      "statement": "“关键词：”用小四号（12 pt）黑体，首行缩进 2 字符；各关键词用五号（10.5 pt）宋体，以中文分号“；”分隔。",
+      "spec": {
+        "label": "关键词：",
+        "label_font": "黑体",
+        "label_size_pt": 12.0,
+        "terms_font": "宋体",
+        "terms_size_pt": 10.5,
+        "separator": "；",
+        "first_line_indent_chars": 2,
+        "count_min": 3,
+        "count_max": 5
+      },
+      "provenance": "批注“用小4号黑体字，首行缩进2字符”、“用5号宋体字，关键词…数量3～5个，用分号隔开”。"
+    },
+    {
+      "id": "front.en_title",
+      "category": "front",
+      "title": "英文主标题",
+      "automation": "automatic",
+      "statement": "英文题目用三号（16 pt）Times New Roman，加粗，居中。",
+      "spec": {
+        "font": "Times New Roman",
+        "size_pt": 16.0,
+        "bold": true,
+        "alignment": "center"
+      },
+      "provenance": "批注“用3号Times New Roman，加粗，居中”；原始 sz=32 半磅、b=true。"
+    },
+    {
+      "id": "front.en_subtitle",
+      "category": "front",
+      "title": "英文副标题（条件规则）",
+      "automation": "automatic",
+      "when": "subtitle_present",
+      "statement": "英文副标题如存在，用小三号（15 pt）Times New Roman，居中，不加粗；其下空一行。",
+      "spec": {
+        "font": "Times New Roman",
+        "size_pt": 15.0,
+        "bold": false,
+        "alignment": "center",
+        "blank_lines_after": 1
+      },
+      "provenance": "批注“如果有副标题，用小3号Times New Roman，居中，下空一行”。"
+    },
+    {
+      "id": "front.en_author",
+      "category": "front",
+      "title": "英文作者署名",
+      "automation": "automatic",
+      "statement": "英文作者姓名用四号（14 pt）Times New Roman，居中。",
+      "spec": {
+        "font": "Times New Roman",
+        "size_pt": 14.0,
+        "alignment": "center"
+      },
+      "provenance": "批注“作者姓名，用4号Times New Roman，居中”；原始 sz=28 半磅。"
+    },
+    {
+      "id": "front.en_affiliation",
+      "category": "front",
+      "title": "英文作者单位",
+      "automation": "automatic",
+      "statement": "英文单位用小四号（12 pt）Times New Roman，居中。",
+      "spec": {
+        "font": "Times New Roman",
+        "size_pt": 12.0,
+        "alignment": "center"
+      },
+      "provenance": "批注“单位，用小4号Times New Roman，居中”。"
+    },
+    {
+      "id": "front.en_abstract_label",
+      "category": "front",
+      "title": "英文摘要引导词",
+      "automation": "automatic",
+      "statement": "英文摘要引导词写作“Abstract:”，小四号（12 pt）Times New Roman、加粗，仅首字母大写；整段首行缩进 2 字符。",
+      "spec": {
+        "label": "Abstract:",
+        "font": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": true,
+        "first_line_indent_chars": 2
+      },
+      "provenance": "批注“用小4号Times New Roman，加粗，首个字母大写”；原始 Abstract 标签 b=true、sz=24。"
+    },
+    {
+      "id": "front.en_abstract_body",
+      "category": "front",
+      "title": "英文摘要正文",
+      "automation": "automatic",
+      "statement": "英文摘要正文用小四号（12 pt）Times New Roman，常规字重，与引导词同段接排，行距固定值 20 磅。",
+      "spec": {
+        "font": "Times New Roman",
+        "size_pt": 12.0,
+        "bold": false,
+        "line_pt": 20.0
+      },
+      "provenance": "批注关于小4号 Times New Roman 及内容对应的说明；原始正文 sz=24、line=400 exact。"
+    },
+    {
+      "id": "front.en_keywords",
+      "category": "front",
+      "title": "英文关键词",
+      "automation": "automatic",
+      "statement": "英文关键词引导词统一为“Key words:”，小四号（12 pt）Times New Roman、加粗、复数形式、首字母大写；关键词用小四号 Times New Roman 常规体、英文分号分隔。",
+      "spec": {
+        "label": "Key words:",
+        "label_bold": true,
+        "font": "Times New Roman",
+        "label_size_pt": 12.0,
+        "terms_size_pt": 12.0,
+        "terms_bold": false,
+        "separator": "; ",
+        "first_line_indent_chars": 2
+      },
+      "provenance": "批注“用小4号Times New Roman，加粗，复数形式，首个字母大写”、“小写，专有词除外，与中文关键词相对应”；原始标签 Key words、sz=24。"
+    },
+    {
+      "id": "body.text_font",
+      "category": "body",
+      "title": "正文文字字体字号",
+      "automation": "automatic",
+      "statement": "正文用宋体小四号（12 pt），英文与阿拉伯数字用 Times New Roman；清除原稿的字号、字体、颜色、加粗、倾斜、下划线等直接格式，只保留引用上标语义。",
+      "spec": {
+        "cjk_font": "宋体",
+        "latin_font": "Times New Roman",
+        "size_pt": 12.0,
+        "color": "000000",
+        "bold": false,
+        "italic": false,
+        "underline": false
+      },
+      "provenance": "批注“正文用小4号宋体字”；原始正文 sz=24 半磅。"
+    },
+    {
+      "id": "body.first_line_indent",
+      "category": "body",
+      "title": "正文首行缩进 2 字符",
+      "automation": "automatic",
+      "statement": "每个正文自然段首行缩进 2 字符（小四号下为 24 pt），左、右缩进为 0；去掉原稿手工输入的空格或全角空格缩进。",
+      "spec": {
+        "first_line_chars": 2,
+        "first_line_pt": 24.0,
+        "first_line_twips": 480,
+        "left_twips": 0,
+        "right_twips": 0
+      },
+      "provenance": "批注“首行空2字符，下同”；原始正文 firstLineChars=200、firstLine=480 twips。"
+    },
+    {
+      "id": "body.alignment",
+      "category": "body",
+      "title": "正文两端对齐、固定行距 20 磅",
+      "automation": "automatic",
+      "statement": "正文自然段两端对齐；行距固定值 20 磅，段前 0、段后 0，关闭网格对齐以保持准确行高。",
+      "spec": {
+        "alignment": "both",
+        "line_pt": 20.0,
+        "line_twips": 400,
+        "line_rule": "exact",
+        "before_pt": 0.0,
+        "after_pt": 0.0
+      },
+      "provenance": "页眉批注“文章正文部分行距为固定值20磅，段前、段后均为0行”；原始正文 spacing line=400 exact before/after=0，Normal 样式 jc=both。"
+    },
+    {
+      "id": "body.h1",
+      "category": "body",
+      "title": "一级标题",
+      "automation": "automatic",
+      "statement": "一级标题单独成段、段内不能续接正文；用小三号（15 pt）黑体，首行缩进 2 字符，居左；识别“一、”“二、”等序号并统一序号后的空格。",
+      "spec": {
+        "font": "黑体",
+        "size_pt": 15.0,
+        "bold": false,
+        "alignment": "left",
+        "first_line_indent_chars": 2,
+        "standalone": true,
+        "line_pt": 20.0
+      },
+      "provenance": "批注“一级标题，用小3号黑体字，首行缩进2字符，必须单独一行”；原始一级标题 sz=30 半磅、firstLineChars=200、style 行距 exact 400。"
+    },
+    {
+      "id": "body.h2",
+      "category": "body",
+      "title": "二级标题",
+      "automation": "automatic",
+      "statement": "二级标题单独成段、居左；用四号（14 pt）黑体，首行缩进 2 字符，不加粗属性（黑体本身字重），识别“（一）”等全角中文序号。",
+      "spec": {
+        "font": "黑体",
+        "size_pt": 14.0,
+        "bold": false,
+        "alignment": "left",
+        "first_line_indent_chars": 2,
+        "standalone": true,
+        "line_pt": 20.0
+      },
+      "provenance": "批注“二级标题，用4号黑体字，居左，首行缩进2字符，必须单独一行”；原始 b=0、sz=28、firstLine=560。"
+    },
+    {
+      "id": "body.h3",
+      "category": "body",
+      "title": "三级标题与句读",
+      "automation": "automatic",
+      "statement": "三级标题用小四号（12 pt）黑体，首行缩进 2 字符，阿拉伯数字序号后紧跟英文句点；可单独成段，也可在同一段后接正文。单独成段时标题末尾不加句号；后接正文时，标题与正文之间必须有中文句号，正文仍为小四号宋体并在同一段接排。",
+      "spec": {
+        "font": "黑体",
+        "size_pt": 12.0,
+        "bold": false,
+        "first_line_indent_chars": 2,
+        "number_style": "arabic_dot",
+        "standalone_no_period": true,
+        "inline_requires_period": true,
+        "inline_heading_max_chars": 40
+      },
+      "provenance": "红、蓝批注：“三级标题，用小4号黑体字，首行缩进2字符，可单独一行，也可后接其它文字。若单独一行，则不加句号；若后接文字，则必须加句号。”蓝字补充“阿拉伯数字序号后用点”。"
+    },
+    {
+      "id": "body.h1_spacing",
+      "category": "body",
+      "title": "一级标题之间空一行",
+      "automation": "automatic",
+      "statement": "相邻两个一级标题之间（即第二个及以后的一级标题之前）保留且只保留一个空行；正文其余段间不额外加空段。",
+      "spec": {
+        "blank_paragraphs_before_subsequent_h1": 1,
+        "apply_before_first_h1": false
+      },
+      "provenance": "批注“一级标题与一级标题之间空一行”及示例在“二、”前留出的空行；第一个一级标题之前无此空行。"
+    },
+    {
+      "id": "body.citations",
+      "category": "body",
+      "title": "正文引用标注设为上标",
+      "automation": "automatic",
+      "statement": "正文中表示文献出处的方括号序号（如 [1]、[2,3]、[4-6]）设为上标；序号按正文首次引用顺序自动编号，从 [1] 开始，同一文献重复引用沿用首次编号，不新增、不改变编号；其他文字不作上标处理。",
+      "spec": {
+        "pattern": "\\[\\d+(?:\\s*[,，\\-–—]\\s*\\d+)*\\]",
+        "vert_align": "superscript",
+        "color": "000000",
+        "numbering": "first_citation_order",
+        "start": 1,
+        "reuse_duplicate_number": true
+      },
+      "provenance": "批注“正文中按引用顺序在注释和参考文献出处的文字右角上用[]标明”；原始示例引用 [1] 为 vertAlign=superscript。"
+    },
+    {
+      "id": "tables.three_line",
+      "category": "tables",
+      "title": "所有表格改为三线表",
+      "automation": "automatic",
+      "statement": "所有表格只保留顶线、表头下分隔线、底线三条横线：顶线和底线 1.5 pt，表头分隔线 0.75 pt；去掉全部竖线、左右边框、内部横线、表格样式底色和单元格底纹。表头行跨页重复。",
+      "spec": {
+        "top_pt": 1.5,
+        "header_bottom_pt": 0.75,
+        "bottom_pt": 1.5,
+        "outer_sz_eighth_pt": 12,
+        "header_sz_eighth_pt": 6,
+        "no_left_right": true,
+        "no_vertical": true,
+        "no_shading": true,
+        "repeat_header": true
+      },
+      "provenance": "蓝字批注“所有表格均需为三线表格”及红字“表格左右不封口”。旧示例原始表格含 insideV 竖线，属于与批注冲突的旧格式，不沿用；线宽为对“三线表”的版式细化。"
+    },
+    {
+      "id": "tables.font",
+      "category": "tables",
+      "title": "表头与表内文字",
+      "automation": "automatic",
+      "statement": "表头行和表内全部文字统一为五号（10.5 pt）宋体，英文与数字用 Times New Roman，黑色；行距固定值 20 磅，清除原有字号、加粗、颜色。",
+      "spec": {
+        "font": "宋体",
+        "latin": "Times New Roman",
+        "size_pt": 10.5,
+        "line_pt": 20.0,
+        "color": "000000"
+      },
+      "provenance": "批注“表头及表中字体为5号宋体”；原始示例表内正文为小号宋体、固定 20 磅。"
+    },
+    {
+      "id": "tables.alignment",
+      "category": "tables",
+      "title": "表头、数据居中，单位居右",
+      "automation": "automatic",
+      "statement": "表头一般居中，表内各单元格水平、垂直居中；如有单位，统一放在表题行右侧。",
+      "spec": {
+        "cell_horizontal": "center",
+        "cell_vertical": "center",
+        "unit_position": "caption_right"
+      },
+      "provenance": "批注“表头一般居中，若有单位，则单位居右”及模板第 4 页表题行“单位：万元”居右的版式。"
+    },
+    {
+      "id": "tables.caption",
+      "category": "tables",
+      "title": "表题在表上方",
+      "automation": "automatic",
+      "statement": "表题位于表格上方，采用五号（10.5 pt）宋体；编号“表N”居左、表名居中、单位（如有）居右，三部分在同一行，不首行缩进。",
+      "spec": {
+        "position": "above",
+        "font": "宋体",
+        "size_pt": 10.5,
+        "align_parts": {
+          "number": "left",
+          "title": "center",
+          "unit": "right"
+        },
+        "pattern": "^表\\s*(\\d+)"
+      },
+      "provenance": "模板第 4 页表题版式及原始段 P058；批注明确“若有单位，则单位居右”。五号宋体与三部分对齐为对原始示例的综合。"
+    },
+    {
+      "id": "tables.source_note",
+      "category": "tables",
+      "title": "资料来源置于表下",
+      "automation": "automatic",
+      "statement": "表格下方的“资料来源：”“数据来源：”等注记用五号（10.5 pt）宋体，紧跟表格，左对齐，不首行缩进。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 10.5,
+        "position": "below_table",
+        "patterns": [
+          "^资料来源[：:]",
+          "^数据来源[：:]",
+          "^注[：:]"
+        ]
+      },
+      "provenance": "模板第 4 页“资料来源：中国证券市场发展报告，2002—2004年。”位于表下；字号按表格辅助文字统一取五号宋体。"
+    },
+    {
+      "id": "tables.spacing",
+      "category": "tables",
+      "title": "表格与上下正文各空一行",
+      "automation": "automatic",
+      "statement": "表格整体（表题、表格、来源注）与上方正文、下方正文之间各保留一个空行；相邻空行合并为一个。",
+      "spec": {
+        "blank_lines_before": 1,
+        "blank_lines_after": 1
+      },
+      "provenance": "批注“（表、图与上下正文各空一行）”，与插图共用。"
+    },
+    {
+      "id": "figures.position",
+      "category": "figures",
+      "title": "插图居中、保留原图",
+      "automation": "automatic",
+      "statement": "原稿中的图片、图表等插图原样保留尺寸与内容，独立成段并水平居中，不缩放、不重绘、不改字。",
+      "spec": {
+        "alignment": "center",
+        "preserve_original": true
+      },
+      "provenance": "模板第 4 页图居中示例及制图说明的上下文；程序只调整所在段落版式，不修改嵌入对象。"
+    },
+    {
+      "id": "figures.caption",
+      "category": "figures",
+      "title": "图名在图下、居中",
+      "automation": "automatic",
+      "statement": "图名放在图片下方，居中，用五号（10.5 pt）宋体；识别“图N 图名”并与图片保持在同一页，若原稿图名在上方则移到下方。",
+      "spec": {
+        "position": "below",
+        "font": "宋体",
+        "latin": "Times New Roman",
+        "size_pt": 10.5,
+        "alignment": "center",
+        "keep_with_figure": true
+      },
+      "provenance": "批注“图名称在图下，居中，图中字体为5号宋体”。"
+    },
+    {
+      "id": "figures.in_figure_text",
+      "category": "figures",
+      "title": "图中文字为小五号宋体（需人工处理）",
+      "automation": "manual",
+      "statement": "图中文字应为五号（10.5 pt）宋体。位图、截图、图表或嵌入对象的字形已栅格化或由原绘图工具控制，无法在 Word 排版时安全修改；程序会保留原图并提示人工确认或在原绘图工具中重制。",
+      "spec": {
+        "font": "宋体",
+        "size_pt": 10.5
+      },
+      "provenance": "批注“图中字体为5号宋体”。"
+    },
+    {
+      "id": "figures.spacing",
+      "category": "figures",
+      "title": "插图与上下正文各空一行",
+      "automation": "automatic",
+      "statement": "插图整体（图片与图名）与上方正文、下方正文之间各保留一个空行；相邻空行合并为一个。",
+      "spec": {
+        "blank_lines_before": 1,
+        "blank_lines_after": 1
+      },
+      "provenance": "批注“（表、图与上下正文各空一行）”。"
+    },
+    {
+      "id": "back.ack_spacing",
+      "category": "back",
+      "title": "致谢前后留空行",
+      "automation": "automatic",
+      "statement": "正文结束后空一行写致谢；致谢之后再空一行排参考文献。",
+      "spec": {
+        "blank_before": 1,
+        "blank_after": 1
+      },
+      "provenance": "模板第 8—9 页批注“（空一行）”分别位于最后正文、致谢、参考文献之间。"
+    },
+    {
+      "id": "back.ack_style",
+      "category": "back",
+      "title": "致谢段落",
+      "automation": "automatic",
+      "statement": "“致谢：”与致谢正文同段接排，整段用四号（14 pt）宋体，首行缩进 2 字符，两端对齐，固定行距 20 磅；不加粗、不改用黑体。",
+      "spec": {
+        "label": "致谢：",
+        "font": "宋体",
+        "size_pt": 14.0,
+        "first_line_indent_chars": 2,
+        "line_pt": 20.0,
+        "max_chars": 50
+      },
+      "provenance": "批注“用4号宋体，首行空2字符，不超过50字”；原始 P107 整段 sz=28 半磅、firstLineChars=200、固定行距20磅。"
+    },
+    {
+      "id": "back.refs_heading",
+      "category": "back",
+      "title": "参考文献标题",
+      "automation": "automatic",
+      "statement": "参考文献标题单独成段、居左，写作“参考文献：”，用小四号（12 pt）黑体，不首行缩进。",
+      "spec": {
+        "label": "参考文献：",
+        "font": "黑体",
+        "size_pt": 12.0,
+        "alignment": "left",
+        "first_line_indent_chars": 0
+      },
+      "provenance": "批注“用小4号黑体字，居左，且不少于10篇”；原始 P109 标签为黑体小四、无缩进。"
+    },
+    {
+      "id": "back.refs_entries",
+      "category": "back",
+      "title": "参考文献条目",
+      "automation": "automatic",
+      "statement": "每条参考文献用五号（10.5 pt）宋体，英文、数字、网址用 Times New Roman，固定行距 20 磅，段前段后 0，黑色；条目按正文首次引用顺序排列并编号，与正文引用一一对应，未引用条目保留在末尾并提示核对，不首行缩进、不加项目符号。",
+      "spec": {
+        "font": "宋体",
+        "latin": "Times New Roman",
+        "size_pt": 10.5,
+        "line_pt": 20.0,
+        "before_pt": 0.0,
+        "after_pt": 0.0,
+        "first_line_indent_chars": 0,
+        "preserve_order": false,
+        "order": "first_citation_order"
+      },
+      "provenance": "批注“书籍、报纸、期刊、网络、学位论文引用格式，用5号宋体字，下同”；原始示例条目行距精确20磅、字号默认五号。"
+    },
+    {
+      "id": "back.refs_first_citation_order",
+      "category": "back",
+      "title": "参考文献按首次引用顺序编号与排序",
+      "automation": "automatic",
+      "statement": "正文文献引用按首次出现顺序自动编号：首篇为[1]，之后依次为[2]、[3]……，从[1]开始，不使用[0]；同一文献重复引用沿用首次编号，不新增、不改变编号。文末参考文献表按正文首次引用顺序重排，编号与正文引用一一对应；未在正文引用的条目保留在末尾并提示人工核对。排版后校验首次引用顺序、重复引用一致性及文献表顺序与编号对应关系。",
+      "spec": {
+        "start": 1,
+        "order": "first_citation",
+        "reuse_existing_number_for_duplicate": true,
+        "renumber_reference_list": true,
+        "validate": [
+          "first_use_order",
+          "duplicate_consistency",
+          "reference_list_order",
+          "reference_number_match"
+        ]
+      },
+      "provenance": "用户新增的参考文献编号与文末排序规则。"
+    },
+    {
+      "id": "back.refs_manual",
+      "category": "back",
+      "title": "参考文献著录细节（人工核对）",
+      "automation": "manual",
+      "statement": "按模板核对文献类型标志与著录项目：专著/论文集/学位论文/报告 [M][C][D][R]、期刊 [J]、报纸 [N]、电子文献 [EB/OL] 等；所引文献只列前三名作者，超过三名在第三作者后写“，等”；核对出版地、出版社、年卷期、页码、URL、引用日期及真伪。程序只统一版式，不自动改写文献内容。",
+      "spec": {
+        "document_type_markers": [
+          "M",
+          "J",
+          "N",
+          "D",
+          "R",
+          "C",
+          "EB/OL"
+        ],
+        "max_listed_authors": 3,
+        "et_al_after": "，等"
+      },
+      "provenance": "模板第 9 页“参考文献书写格式为：a—e”及“只需列出前三名作者姓名…”。"
+    },
+    {
+      "id": "checks.min_words",
+      "category": "checks",
+      "title": "全文不少于 8000 字",
+      "automation": "validate",
+      "statement": "毕业论文全文总字数不少于 8000 字；程序按汉字字符计数（不含标点、空白和英文单词字母），低于阈值时提示人工扩写，不自动灌水。",
+      "spec": {
+        "min_cjk_chars": 8000,
+        "scope": "whole_document",
+        "counting": "CJK ideographs only"
+      },
+      "provenance": "模板第 10 页批注“（毕业论文全文总字数不少于8000字）”。"
+    },
+    {
+      "id": "checks.title_length",
+      "category": "checks",
+      "title": "中文题目一般不超过 20 字",
+      "automation": "validate",
+      "statement": "中文主标题一般不超过 20 个汉字；超出时提示人工精简，程序不擅自改写题目。",
+      "spec": {
+        "max_chars": 20,
+        "count": "CJK ideographs in main title excluding subtitle"
+      },
+      "provenance": "批注“居中，一般不超过20字”。"
+    },
+    {
+      "id": "checks.cn_abstract_content",
+      "category": "checks",
+      "title": "中文摘要约 300 字且要素完整",
+      "automation": "manual",
+      "statement": "中文摘要宜简洁明了、约 300 字，包含写作目的、意义、研究方法、研究过程、主体内容及结论，并突出创造性成果或新见解；程序检查篇幅并提示，但要素与表达需导师/作者人工确认。",
+      "spec": {
+        "target_chars": 300,
+        "acceptable_min": 200,
+        "acceptable_max": 400
+      },
+      "provenance": "批注“中文摘要应简洁明了，字数为300字左右，内容包括…”。"
+    },
+    {
+      "id": "checks.cn_keywords_count",
+      "category": "checks",
+      "title": "中文关键词 3～5 个",
+      "automation": "validate",
+      "statement": "中文关键词为反映论文主要内容的规范名词性术语，数量 3～5 个，以分号分隔；数量越界时提示，不擅自增删术语。",
+      "spec": {
+        "min": 3,
+        "max": 5,
+        "separator": "；"
+      },
+      "provenance": "批注“关键词为能反映论文最主要内容的名词性术语，数量3～5个，用分号隔开”。"
+    },
+    {
+      "id": "checks.en_correspondence",
+      "category": "checks",
+      "title": "英文摘要与关键词的翻译质量",
+      "automation": "manual",
+      "statement": "英文摘要内容应与中文摘要对应，用词准确、语法规范；英文关键词一般为小写（专有名词除外），与中文关键词一一对应。程序规范 Key words 标签和分号，不自动判断翻译质量、单复数或专有名词大小写。",
+      "spec": {
+        "abstract_matches_cn": true,
+        "keywords_lowercase_except_proper": true,
+        "keywords_match_cn": true
+      },
+      "provenance": "批注“内容与中文摘要相对应，用词准确，语法规范”、“小写，专有词除外，与中文关键词相对应”。"
+    },
+    {
+      "id": "checks.ack_length",
+      "category": "checks",
+      "title": "致谢不超过 50 字",
+      "automation": "validate",
+      "statement": "致谢不超过 50 字；程序按汉字数统计并提示，不代写、不压缩致谢内容。",
+      "spec": {
+        "max_cjk_chars": 50,
+        "exclude_label": true
+      },
+      "provenance": "批注“用4号宋体，首行空2字符，不超过50字”。"
+    },
+    {
+      "id": "checks.refs_count",
+      "category": "checks",
+      "title": "参考文献不少于 10 篇",
+      "automation": "validate",
+      "statement": "参考文献不少于 10 篇；不足时提示补充真实文献，程序不伪造参考文献。",
+      "spec": {
+        "min_entries": 10
+      },
+      "provenance": "批注“居左，且不少于10篇”。"
+    },
+    {
+      "id": "checks.citation_order",
+      "category": "checks",
+      "title": "引用标注顺序与文献对应",
+      "automation": "validate",
+      "statement": "程序在排版时按正文首次引用顺序自动重排引用编号与文末文献表，并校验首次引用顺序、重复引用一致性、文献表顺序与编号对应关系；缺号、未引用条目仍提示人工核对，每条引文是否真实支撑相应论述仍需人工核对。",
+      "spec": {
+        "marker_pattern": "\\[(\\d+(?:\\s*[,，\\-–—]\\s*\\d+)*)\\]",
+        "ascending_first_use": true,
+        "all_listed_cited": true,
+        "sequential_from_one": true,
+        "renumber_by_first_citation": true,
+        "validate_duplicate_consistency": true,
+        "validate_reference_list_order": true
+      },
+      "provenance": "批注“正文中按引用顺序在注释和参考文献出处的文字右角上用[]标明，[]中序号应与注释和参考文献…序号一致”。"
+    },
+    {
+      "id": "custom.profile",
+      "category": "custom",
+      "title": "自定义模板与规则覆盖",
+      "automation": "automatic",
+      "statement": "内置默认规范只读。可在“自定义排版”中从内置规范复制出“我的模板”，只修改排版引擎实际读取的参数并保存在手机本地；未修改的参数继续沿用内置默认值。支持新建、重命名、复制、删除、恢复默认、导出和导入 .json 规则包；导入时校验格式、规则字段和数值范围，不通过会明确提示并拒绝使用。排版工作台可选择本次使用的规则，排版报告会注明使用规则。",
+      "spec": {
+        "builtin_readonly": true,
+        "local_only": true,
+        "import_format": "yelv-custom-rules",
+        "import_format_version": 1,
+        "editable_fields": true
+      },
+      "provenance": "用户新增的自定义排版第一阶段功能。"
+    },
+    {
+      "id": "custom.checklist",
+      "category": "custom",
+      "title": "自定义检查清单",
+      "automation": "manual",
+      "statement": "可在自定义模板中添加自己的检查项（例如“摘要必须包含研究方法”“参考文献应包含近五年文献”）。自定义检查项只进入排版报告的人工确认清单，提醒作者逐条核对，不改变文档版式，也不会自动修改或补造论文内容。",
+      "spec": {
+        "max_items": 30,
+        "max_title_chars": 60,
+        "max_detail_chars": 300,
+        "affects_layout": false
+      },
+      "provenance": "用户新增的自定义排版第一阶段功能。"
+    }
+  ]
+}
