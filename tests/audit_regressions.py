@@ -319,6 +319,26 @@ def test_native_doc_adapter():
         assert groups["body"]["recognized"] > 0
 
 
+def test_cover_layout():
+    from docx import Document
+    from docx.oxml.ns import qn
+    with tempfile.TemporaryDirectory(prefix="yelv-cover-") as tmp:
+        out = Path(tmp) / "cover.docx"
+        format_document(ASSETS / "samples" / "示例论文_未排版原稿.docx", out, "示例论文_未排版原稿.docx", refresh_toc=False)
+        document = Document(str(out))
+        first_section = document.sections[0]._sectPr
+        assert not first_section.xpath("./w:headerReference"), "封面不应带顶部页眉横线"
+        cover = next(t for t in document.tables if len(t.columns) == 4 and t.rows[0].cells[0].text.strip().startswith("题"))
+        widths = [int(g.get(qn("w:w"))) for g in cover._tbl.tblGrid.gridCol_lst]
+        assert widths == [2103, 2606, 1393, 2420], widths
+        assert cover._tbl.tblPr.xpath("./w:jc/@w:val") == ["start"]
+        assert cover.rows[0].cells[0].paragraphs[0]._p.xpath("./w:pPr/w:jc/@w:val") == ["distribute"]
+        assert cover.rows[6].cells[2].paragraphs[0]._p.xpath("./w:pPr/w:jc/@w:val") == ["center"]
+        assert cover.rows[6].cells[2].paragraphs[0]._p.xpath("./w:pPr/w:ind/@w:left") == ["-105"]
+        assert document.paragraphs[0].alignment == 0  # left
+        assert any(p.text.strip() == "吉首大学教务处制" for p in document.paragraphs)
+
+
 def test_page_size_formatting():
     client = app.test_client()
     template = client.post("/api/custom/templates", json={"name": "页面尺寸测试"}).get_json()["template"]
@@ -494,9 +514,9 @@ def test_android_config():
     activity = (ROOT / "app" / "src" / "main" / "java" / "com" / "yelv" / "thesisformatter" / "MainActivity.java").read_text(encoding="utf-8")
     index = (ASSETS / "web" / "index.html").read_text(encoding="utf-8")
     assert 'versionName "2.1.0"' in gradle
-    assert "versionCode 38" in gradle
+    assert "versionCode 39" in gradle
     assert 'android:label="页律"' in manifest
-    assert "ASSETS_VERSION = 36" in activity
+    assert "ASSETS_VERSION = 37" in activity
     assert "evaluateJavascript" in activity and "onBackPressed" in activity
     assert "new Dialog(this)" in activity and "dialog_download_complete" in activity
     assert "notifyDownloadFinished" in activity and "yelvDownloadFinished" in activity
@@ -504,13 +524,14 @@ def test_android_config():
     layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "dialog_download_complete.xml").read_text(encoding="utf-8")
     assert "downloadCompleteMessage" in layout and "dialog_surface" in layout
     assert "dialog_button_primary" in layout and "dialog_button_secondary" in layout
-    assert 'app.css?v=2.1.0-r6' in index and 'app.js?v=2.1.0-r6' in index
+    assert 'app.css?v=2.1.0-r7' in index and 'app.js?v=2.1.0-r7' in index
 
 
 def main():
     checks = [
         ("静态页面无旧锚点、CSS/长名与恢复实现", test_static_pages),
         ("字号/行距/封面固定行高联动校验", test_validation_messages),
+        ("新版封面网格、对齐与无页眉横线", test_cover_layout),
         ("规则包导入格式与控制字符校验", test_import_validation),
         ("自定义 JSON 路由请求体类型校验", test_route_body_validation),
         ("模板 CRUD 与当前使用流程", test_crud_active_flow),

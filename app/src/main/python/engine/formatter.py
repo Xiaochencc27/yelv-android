@@ -152,7 +152,7 @@ class DocumentFormatter:
         content_width_cm = self._content_width_twips() / 1440.0 * 2.54
         cover_width_cm = max(3.0, min(13.55, content_width_cm))
         logo_p = self.doc.add_paragraph()
-        logo_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        logo_p.alignment = WD_ALIGN_PARAGRAPH.LEFT if brand.get("logo_align", "center") == "left" else WD_ALIGN_PARAGRAPH.CENTER
         logo_run = logo_p.add_run()
         logo_run.add_picture(str(self._asset), width=Cm(cover_width_cm))
         logo_p.paragraph_format.space_before = 0
@@ -162,13 +162,13 @@ class DocumentFormatter:
             logo_p._p.remove(old)
         logo_p._p.insert(
             0,
-            make_pPr(align="center", line_rule="auto", line_twips=240, before_pt=23.0, after_pt=0.0),
+            make_pPr(align="left" if brand.get("logo_align", "center") == "left" else "center", line_rule="auto", line_twips=240, before_pt=23.0, after_pt=0.0, left_twips=int(brand.get("logo_left_indent_twips", 0))),
         )
 
         heading_text = brand["heading"]
         heading = make_paragraph(
             [make_run(heading_text, cjk=brand["heading_font"], latin=brand["heading_font"], size=brand["heading_size_pt"], bold=brand["heading_bold"])],
-            ppr=make_pPr(align="center", line_pt=66.0, before_pt=62.0, after_pt=36.0, keep_next=True, mark_rpr=make_rpr(cjk=brand["heading_font"], latin=brand["heading_font"], size=brand["heading_size_pt"], bold=True)),
+            ppr=make_pPr(align="center", line_pt=66.0, before_pt=float(brand.get("heading_before_pt", 62.0)), after_pt=float(brand.get("heading_after_pt", 36.0)), keep_next=True, mark_rpr=make_rpr(cjk=brand["heading_font"], latin=brand["heading_font"], size=brand["heading_size_pt"], bold=True)),
         )
         self._append(heading)
 
@@ -193,14 +193,14 @@ class DocumentFormatter:
         issuer = brand["issuer"]
         issuer_p = make_paragraph(
             [make_run(issuer, cjk=brand["issuer_font"], latin=brand["issuer_font"], size=brand["issuer_size_pt"], bold=brand["issuer_bold"])],
-            ppr=make_pPr(align="center", line_pt=32.0, before_pt=22.0, after_pt=0.0, mark_rpr=make_rpr(cjk=brand["issuer_font"], latin=brand["issuer_font"], size=brand["issuer_size_pt"], bold=True)),
+            ppr=make_pPr(align="center", line_pt=32.0, before_pt=float(brand.get("issuer_before_pt", 22.0)), after_pt=0.0, mark_rpr=make_rpr(cjk=brand["issuer_font"], latin=brand["issuer_font"], size=brand["issuer_size_pt"], bold=True)),
         )
         self._append(issuer_p)
         self.metrics["cover_built"] = 1
         self.metrics["cover_title_line1"] = line1
         self.metrics["cover_title_line2"] = line2
 
-    def _cover_tc(self, text: str, width: int, *, bold: bool, border: str | None = None, span: int | None = None, align: str = "center"):
+    def _cover_tc(self, text: str, width: int, *, bold: bool, border: str | None = None, span: int | None = None, align: str | None = None, indent_twips: int | None = None):
         tc = sub("tc")
         tcPr = sub("tcPr")
         add(tcPr, "tcW", w=width, type="dxa")
@@ -215,27 +215,32 @@ class DocumentFormatter:
         font = style.get("font", "宋体")
         size_pt = float(style.get("size_pt", 18.0))
         effective_bold = bool(style.get("labels_bold", True) if bold else style.get("values_bold", False))
+        if align is None:
+            align = style.get("label_align", "center") if bold else style.get("value_align", "center")
         rpr = make_rpr(cjk=font, latin=font, size=size_pt, bold=effective_bold)
-        p = make_paragraph([make_run(text, cjk=font, latin=font, size=size_pt, bold=effective_bold)] if text else [], ppr=make_pPr(align=align, line_pt=28.0, before_pt=0.0, after_pt=0.0, mark_rpr=rpr))
+        ppr = make_pPr(align=align, line_pt=28.0, before_pt=0.0, after_pt=0.0, mark_rpr=rpr, left_twips=indent_twips, right_twips=indent_twips if indent_twips is not None else 0)
+        p = make_paragraph([make_run(text, cjk=font, latin=font, size=size_pt, bold=effective_bold)] if text else [], ppr=ppr)
         tc.append(p)
         return tc
 
     def _make_cover_table(self, rows: list[tuple[str, list[str]]], meta: dict):
-        widths = [2103, 2606, 1800, 2013]
+        style = self.s("cover.fields_style")
+        widths = [int(value) for value in style.get("table_widths", [2103, 2606, 1800, 2013])]
         tbl = sub("tbl")
         tblPr = sub("tblPr")
         add(tblPr, "tblW", w=sum(widths), type="dxa")
-        add(tblPr, "jc", val="center")
+        add(tblPr, "jc", val=style.get("table_align", "center"))
         add(tblPr, "tblInd", w="0", type="dxa")
         borders = add(tblPr, "tblBorders")
         for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
             add(borders, side, val="none")
         add(tblPr, "tblLayout", type="fixed")
+        margin = str(style.get("cell_margin_twips", 108))
         mar = add(tblPr, "tblCellMar")
         add(mar, "top", w="0", type="dxa")
-        add(mar, "left", w="80", type="dxa")
+        add(mar, "left", w=margin, type="dxa")
         add(mar, "bottom", w="0", type="dxa")
-        add(mar, "right", w="80", type="dxa")
+        add(mar, "right", w=margin, type="dxa")
         tbl.append(tblPr)
         grid = add(tbl, "tblGrid")
         for width in widths:
@@ -249,7 +254,7 @@ class DocumentFormatter:
             if special and second is not None:
                 tr.append(self._cover_tc(label, widths[0], bold=True))
                 tr.append(self._cover_tc(values[0], widths[1], bold=False, border="bottom"))
-                tr.append(self._cover_tc(second[0], widths[2], bold=True))
+                tr.append(self._cover_tc(second[0], widths[2], bold=True, align="center", indent_twips=-105))
                 tr.append(self._cover_tc(second[1], widths[3], bold=False, border="bottom"))
             else:
                 tr.append(self._cover_tc(label, widths[0], bold=True))

@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "YeLv";
     private static final int REQUEST_FILE = 1001;
     private static final int REQUEST_STORAGE = 1002;
-    private static final int ASSETS_VERSION = 36;
+    private static final int ASSETS_VERSION = 37;
     private static final String DOWNLOAD_SUBDIR = "页律论文排版";
 
     private static volatile int serverPort = 0;

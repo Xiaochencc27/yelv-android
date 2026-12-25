@@ -188,7 +188,12 @@
         "issuer_font": "隶书",
         "issuer_size_pt": 21.0,
         "issuer_bold": true,
-        "wordmark_asset": "web/assets/jishou-wordmark.png"
+        "wordmark_asset": "web/assets/jishou-wordmark.png",
+        "logo_align": "left",
+        "heading_before_pt": 68.0,
+        "heading_after_pt": 66.0,
+        "issuer_before_pt": 10.0,
+        "logo_left_indent_twips": -288
       },
       "provenance": "用户提供的封面模板第 1 页版式及原始段落、封面表格。"
     },
@@ -197,12 +202,22 @@
       "category": "cover",
       "title": "封面栏目与填写文字",
       "automation": "automatic",
-      "statement": "封面栏目名为宋体小二号（18 pt）加粗；填写内容为宋体小二号（18 pt）常规字重，居中写在下划线上。",
+      "statement": "封面栏目名为宋体小二号（18 pt）加粗，按新版模板分散对齐；填写内容为宋体小二号（18 pt）常规字重，居中写在下划线上；指导教师与职称在同一行，信息栏使用新版列宽。",
       "spec": {
         "font": "宋体",
         "size_pt": 18.0,
         "labels_bold": true,
-        "values_bold": false
+        "values_bold": false,
+        "label_align": "distribute",
+        "value_align": "center",
+        "table_align": "start",
+        "table_widths": [
+          2103,
+          2606,
+          1393,
+          2420
+        ],
+        "cell_margin_twips": 108
       },
       "provenance": "原始封面表格 rPr：栏目名 b=true；两处“宋体小二号字”提示及表格值；第 1 页渲染图。"
     },
