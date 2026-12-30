@@ -78,6 +78,10 @@ NUM_HEADING_PREFIX_RE = re.compile(r"^\s*([0-9０-９]+(?:\s*[.．]\s*[0-9０-�
 LOWER_ROMAN_DOT_RE = re.compile(r"^([ivxlcdm]+)\s*[.．]\s*(.+)$")
 ACK_RE = re.compile(r"^致\s*谢\s*(?:[:：]\s*|\s+|$)(.*)$")
 REFS_RE = re.compile(r"^参考文献\s*[:：]?\s*$")
+APPENDIX_RE = re.compile(r"^附\s*录\s*(?:[A-Za-z0-9一二三四五六七八九十]+)?\s*(?:[:：、.．]|\s|$)")
+SUBTITLE_PREFIX_RE = re.compile(r"^\s*(?:——|—|–)\s*\S")
+COURSE_LABEL_RE = re.compile(r"^.{0,24}(?:课程论文|课程作业|小组论文|学年论文|期末论文|课程报告|结课论文)$")
+NON_NAME_RE = re.compile(r"(分工|成员|小组|组别|学号|目录|摘要|关键词|附录|致谢|参考文献|正文|引言|结论|课题|项目|论文|课程|报告|学院|大学|学校|专业|年级|指导|教师|老师|职称|时间|日期|名单|作业)")
 TABLE_CAPTION_RE = re.compile(r"^表\s*(\d+)(?:([.\-—–])\s*(\d+))?(?:\s+|\s*[：:、]\s*)(.*)$")
 FIGURE_CAPTION_RE = re.compile(r"^图\s*(\d+)(?:([.\-—–])\s*(\d+))?(?:\s+|\s*[：:、]\s*)(.*)$")
 UNIT_RE = re.compile(r"单位\s*[:：]\s*(.+)$")
@@ -178,6 +182,33 @@ def _read_raw_blocks(doc: Document) -> list[RawBlock]:
 def _is_placeholder_value(value: str) -> bool:
     text = normalize_space(value)
     return not text or bool(TITLE_PLACEHOLDER_RE.match(text))
+
+
+def is_subtitle_line(text: str) -> bool:
+    return bool(SUBTITLE_PREFIX_RE.match(text or ""))
+
+
+def is_course_label(text: str) -> bool:
+    clean = re.sub(r"\s+", "", text or "")
+    return bool(COURSE_LABEL_RE.match(clean))
+
+
+def join_subtitle(title: str, subtitle: str) -> str:
+    title = normalize_space(title)
+    sub = normalize_space(subtitle).lstrip("—–-").strip()
+    if not sub:
+        return title
+    if re.search(r"[—–]", title):
+        return title
+    return f"{title}——{sub}"
+
+
+def _title_with_following_subtitle(blocks: list[RawBlock], index: int, title: str, consumed: int) -> tuple[str, int]:
+    if index + 1 < len(blocks):
+        nxt = blocks[index + 1]
+        if nxt.kind == "p" and is_subtitle_line(nxt.text):
+            return join_subtitle(title, nxt.text), max(consumed, index + 2)
+    return title, consumed
 
 
 def _form_table_key(text: str) -> str | None:
@@ -281,7 +312,12 @@ def _consume_metadata(blocks: list[RawBlock]) -> tuple[dict[str, str], int, list
             break
         if H1_RE.match(text) and len(text) <= 100:
             break
-        if DECORATIVE_RE.match(text) or TITLE_PLACEHOLDER_RE.match(text) or _is_annotation(text):
+        if DECORATIVE_RE.match(text) or TITLE_PLACEHOLDER_RE.match(text) or _is_annotation(text) or is_course_label(text):
+            consumed = i + 1
+            continue
+        if is_subtitle_line(text):
+            if meta.get("title"):
+                meta["title"] = join_subtitle(meta["title"], text)
             consumed = i + 1
             continue
         fields = _parse_fields(text)
@@ -292,11 +328,12 @@ def _consume_metadata(blocks: list[RawBlock]) -> tuple[dict[str, str], int, list
                 elif key not in meta:
                     meta[key] = value
             consumed = i + 1
+            if fields.get("title"):
+                meta["title"], consumed = _title_with_following_subtitle(blocks, i, meta["title"], consumed)
             continue
         if "title" not in meta and not b.has_image and text and not TITLE_PLACEHOLDER_RE.match(text) and len(text) <= 120:
-            meta["title"] = text
+            meta["title"], consumed = _title_with_following_subtitle(blocks, i, text, i + 1)
             inferred_title = True
-            consumed = i + 1
             continue
         break
     if inferred_title:
@@ -350,7 +387,7 @@ def _looks_english(text: str) -> bool:
 def _looks_affiliation(text: str, english: bool = False) -> bool:
     if english:
         return bool(re.search(r"(University|College|School|Faculty|Department|Institute|Academy)", text, re.I)) or bool(re.search(r"\(.*,.*\)", text))
-    return bool(re.search(r"(大学|学院|学校|研究院|研究所|系\b|,?\s*中国|，?.*省|，?.*市|\d{6})", text)) and len(text) <= 100
+    return bool(re.search(r"(大学|学院|学校|研究院|研究所|系\b|中国|省|市)", text)) and len(text) <= 100
 
 
 def _parse_front(raw: list[RawBlock], meta: dict[str, str], warnings: list[dict]) -> tuple[ThesisModel, int]:
@@ -531,7 +568,12 @@ def _parse_front(raw: list[RawBlock], meta: dict[str, str], warnings: list[dict]
             i += 1
             continue
         # state == pre_cn: title/author/affiliation lines not consumed as labelled metadata.
-        if DECORATIVE_RE.match(text) or _is_annotation(text):
+        if state == "pre_cn" and is_subtitle_line(text) and model.metadata.get("title"):
+            model.metadata["title"] = join_subtitle(model.metadata["title"], text)
+            model.subtitle_raw = True
+            i += 1
+            continue
+        if DECORATIVE_RE.match(text) or _is_annotation(text) or is_course_label(text):
             i += 1
             continue
         if model.metadata.get("title") and normalize_space(text) == normalize_space(model.metadata["title"]):
@@ -545,7 +587,7 @@ def _parse_front(raw: list[RawBlock], meta: dict[str, str], warnings: list[dict]
                 continue
         if not model.cn_abstract and CN_ABS_RE.match(text):
             continue
-        if model.author is None and len(text) <= 24 and not re.search(r"[，。；：,.;:!?！？]", text) and not _looks_affiliation(text):
+        if model.author is None and len(text) <= 24 and not re.search(r"[，。；：,.;:!?！？]", text) and not _looks_affiliation(text) and not NON_NAME_RE.search(text):
             model.author = text
             i += 1
             continue
@@ -832,6 +874,7 @@ def _parse_body(raw: list[RawBlock], warnings: list[dict], stats: dict | None = 
 
     out: list[dict] = []
     in_refs = False
+    in_appendix = False
     h1_no = 0
     h2_no = 0
     h3_no = 0
@@ -878,8 +921,18 @@ def _parse_body(raw: list[RawBlock], warnings: list[dict], stats: dict | None = 
             in_refs = True
             i += 1
             continue
+        if APPENDIX_RE.match(text) and len(text) <= 120:
+            out.append({"type": "appendix_heading", "text": normalize_space(text)})
+            in_refs = False
+            in_appendix = True
+            i += 1
+            continue
         if in_refs:
             out.append({"type": "ref", "text": normalize_space(text)})
+            i += 1
+            continue
+        if in_appendix:
+            out.append({"type": "body", "text": clean_body_text(text), "had_math": b.has_math})
             i += 1
             continue
         level = _heading_level_plain(text)

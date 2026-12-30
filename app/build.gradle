@@ -11,8 +11,8 @@ android {
         applicationId "com.yelv.thesisformatter"
         minSdk 24
         targetSdk 34
-        versionCode 39
-        versionName "2.1.0"
+        versionCode 45
+        versionName "2.1.1"
         ndk {
             abiFilters "arm64-v8a"
         }
@@ -44,7 +44,7 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.12"
-        buildPython("/usr/local/bin/python3")
+        buildPython(System.getenv("YELV_BUILD_PYTHON") ?: "/usr/local/bin/python3")
         // python-docx reads its XML templates via paths containing "..", so the
         // whole package must exist as real files on Android rather than in the APK.
         extractPackages("docx")
@@ -52,9 +52,6 @@ chaquopy {
             install("Flask>=3.1,<4.0")
             install("python-docx>=1.2,<2.0")
             install("lxml==5.3.0")
-            install("fpdf2>=2.8,<3.0")
-            install("fonttools>=4.40,<5.0")
-            install("Pillow==11.0.0")
         }
     }
     sourceSets {

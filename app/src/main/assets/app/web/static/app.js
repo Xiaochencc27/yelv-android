@@ -7,10 +7,11 @@
     removeFile: $("removeFile"), errorBox: $("errorBox"), errorTitle: $("errorTitle"), errorMessage: $("errorMessage"),
     formatBtn: $("formatBtn"), formatBtnText: $("formatBtnText"), progressBox: $("progressBox"), progressText: $("progressText"),
     progressTitle: $("progressTitle"), uploadControls: $("uploadControls"), resultPanel: $("resultPanel"), resultFileName: $("resultFileName"),
-    resultApplied: $("resultApplied"), resultManual: $("resultManual"), resultSuggestions: $("resultSuggestions"), downloadLink: $("downloadLink"), pdfDownloadLink: $("pdfDownloadLink"), restartBtn: $("restartBtn"),
+    resultApplied: $("resultApplied"), resultManual: $("resultManual"), resultSuggestions: $("resultSuggestions"), downloadLink: $("downloadLink"), restartBtn: $("restartBtn"),
     jumpReport: $("jumpReport"), toast: $("toast"), downloadLabel: $("downloadLabel"),
-    desktopPrefs: $("desktopPrefs"), formatDocx: $("formatDocx"), formatPdf: $("formatPdf"), changeDirBtn: $("changeDirBtn"), exportDirText: $("exportDirText"),
-    prefSaved: $("prefSaved"), pdfNote: $("pdfNote"), localNoteText: $("localNoteText"), underHintText: $("underHintText"),
+    coverCurrentName: $("coverCurrentName"), coverUploadBtn: $("coverUploadBtn"), coverInput: $("coverInput"), coverResetBtn: $("coverResetBtn"),
+    desktopPrefs: $("desktopPrefs"), changeDirBtn: $("changeDirBtn"), exportDirText: $("exportDirText"),
+    prefSaved: $("prefSaved"), localNoteText: $("localNoteText"), underHintText: $("underHintText"),
     exportResult: $("exportResult"), exportResultTitle: $("exportResultTitle"), exportSavedPath: $("exportSavedPath"), exportWarning: $("exportWarning"), openFolderBtn: $("openFolderBtn"),
     rulesetVersion: $("rulesetVersion"),
     report: $("report"), reportApplied: $("reportApplied"), reportManual: $("reportManual"), reportClearance: $("reportClearance"),
@@ -36,7 +37,7 @@
     deleteTemplateCancelBtn: $("deleteTemplateCancelBtn"), deleteTemplateConfirmBtn: $("deleteTemplateConfirmBtn")
   };
 
-  const state = { file: null, busy: false, result: null, rules: null, stageTimer: null, toastTimer: null, desktop: false, desktopInfo: null, exportFormat: "docx", exporting: false, customMeta: null, customSelected: null, customBusy: false, customDirty: false, editorExpanded: false, editorRenderedTemplateId: null, exportingTemplateNames: {}, inferResult: null, inferBusy: false, layoutMeta: null, layoutBusy: false };
+  const state = { file: null, busy: false, result: null, rules: null, stageTimer: null, toastTimer: null, desktop: false, desktopInfo: null, exporting: false, cover: null, coverBusy: false, customMeta: null, customSelected: null, customBusy: false, customDirty: false, editorExpanded: false, editorRenderedTemplateId: null, exportingTemplateNames: {}, inferResult: null, inferBusy: false, layoutMeta: null, layoutBusy: false };
   const MAX_BYTES = 25 * 1024 * 1024;
   let actionConfirmResolver = null;
   let actionConfirmPreviousFocus = null;
@@ -78,6 +79,84 @@
     state.toastTimer = setTimeout(() => els.toast.classList.add("is-hidden"), 3600);
   }
 
+  function renderCoverSummary(cover) {
+    const active = Boolean(cover && cover.active);
+    if (els.coverCurrentName) {
+      els.coverCurrentName.textContent = active ? cover.filename : "内置封面（本科生毕业论文）";
+      els.coverCurrentName.title = active
+        ? `${cover.filename} · 已识别 ${cover.fields_count || 0} 个信息栏：${(cover.fields || []).join("、")}`
+        : "内置封面（本科生毕业论文）";
+    }
+    if (els.coverResetBtn) els.coverResetBtn.classList.toggle("is-hidden", !active);
+  }
+
+  async function loadCoverSummary() {
+    try {
+      const response = await fetch("/api/cover/summary", { headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (response.ok && data && data.ok) {
+        state.cover = data.cover;
+        renderCoverSummary(data.cover);
+      }
+    } catch (_error) { /* keep the built-in cover label */ }
+  }
+
+  async function uploadCoverTemplate(file) {
+    if (!file || state.coverBusy) return;
+    if (!/\.(docx|doc)$/i.test(file.name)) {
+      showToast("请选择 .docx 或 .doc 封面模板");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      showToast("封面模板超过 25 MB 上限");
+      return;
+    }
+    state.coverBusy = true;
+    if (els.coverUploadBtn) {
+      els.coverUploadBtn.disabled = true;
+      if (els.coverCurrentName) els.coverCurrentName.textContent = "正在识别封面模板…";
+    }
+    try {
+      const formData = new FormData();
+      formData.append("file", file, file.name);
+      const response = await fetch("/api/cover/upload", { method: "POST", body: formData, headers: { Accept: "application/json" } });
+      let data = null;
+      try { data = await response.json(); } catch (_parseError) { /* handled below */ }
+      if (!response.ok || !data || !data.ok) {
+        throw new Error(data && data.error && data.error.message ? data.error.message : "封面模板识别失败，请确认 Word 文档包含封面信息栏。");
+      }
+      state.cover = data.cover;
+      renderCoverSummary(data.cover);
+      showToast(`封面模板已识别并保存：${data.cover.filename}（${data.cover.fields_count} 个信息栏）`);
+    } catch (error) {
+      showToast(error.message || "封面模板识别失败");
+    } finally {
+      state.coverBusy = false;
+      if (els.coverUploadBtn) els.coverUploadBtn.disabled = false;
+      renderCoverSummary(state.cover);
+      if (els.coverInput) els.coverInput.value = "";
+    }
+  }
+
+  async function resetCoverTemplate() {
+    if (state.coverBusy) return;
+    state.coverBusy = true;
+    if (els.coverResetBtn) els.coverResetBtn.disabled = true;
+    try {
+      const response = await fetch("/api/cover/reset", { method: "POST", headers: { Accept: "application/json" } });
+      const data = await response.json();
+      if (!response.ok || !data || !data.ok) throw new Error(data && data.error && data.error.message ? data.error.message : "恢复内置封面失败");
+      state.cover = data.cover;
+      renderCoverSummary(data.cover);
+      showToast("已恢复内置封面");
+    } catch (error) {
+      showToast(error.message || "恢复内置封面失败");
+    } finally {
+      state.coverBusy = false;
+      if (els.coverResetBtn) els.coverResetBtn.disabled = false;
+    }
+  }
+
   function showError(message, title = "没能完成排版") {
     els.errorTitle.textContent = title;
     els.errorMessage.textContent = message;
@@ -107,6 +186,7 @@
 
   function setBusy(busy) {
     state.busy = busy;
+    document.getElementById("workspace").classList.toggle("format-busy", busy);
     els.formatBtn.classList.toggle("is-loading", busy);
     els.formatBtnText.textContent = busy ? (layoutIsActive() ? "正在套版…" : "正在排版…") : formatIdleText();
     els.formatBtn.disabled = busy || !state.file;
@@ -156,31 +236,14 @@
     state.desktop = Boolean(info && info.desktop);
     if (!state.desktop) return;
     state.desktopInfo = info;
-    if (!["docx", "pdf"].includes(info.export_format)) info.export_format = "docx";
-    state.exportFormat = info.export_format;
-    const pdfAllowed = Boolean(info.word_automation);
-    els.formatPdf.disabled = !pdfAllowed;
-    els.formatDocx.classList.toggle("is-selected", state.exportFormat === "docx");
-    els.formatDocx.setAttribute("aria-checked", String(state.exportFormat === "docx"));
-    els.formatPdf.classList.toggle("is-selected", state.exportFormat === "pdf");
-    els.formatPdf.setAttribute("aria-checked", String(state.exportFormat === "pdf"));
-    els.formatDocx.setAttribute("aria-disabled", "false");
-    els.formatPdf.setAttribute("aria-disabled", String(!pdfAllowed));
     els.exportDirText.textContent = info.export_dir || "";
     els.changeDirBtn.title = `当前导出文件夹：${info.export_dir || ""}（点击更改）`;
-    els.pdfNote.classList.toggle("is-fallback", !pdfAllowed);
-    if (pdfAllowed) {
-      els.pdfNote.innerHTML = '<span class="pdf-note-dot" aria-hidden="true">PDF</span><span>由本机 Microsoft Word 导出，版式与成稿一致；也可随时切回 DOCX。</span>';
-    } else {
-      els.pdfNote.innerHTML = '<span class="pdf-note-dot" aria-hidden="true">提示</span><span>当前设备未检测到 Microsoft Word，PDF 导出暂不可用；仍可正常导出 DOCX，打开后请按 Ctrl+A、F9 更新目录。</span>';
-    }
     refreshExportButtonLabel();
   }
 
   function refreshExportButtonLabel() {
     if (!state.desktop) return;
-    if (state.exportFormat === "pdf") els.downloadLabel.innerHTML = '导出 PDF 文档到文件夹 <small>.pdf</small>';
-    else els.downloadLabel.innerHTML = '导出 Word 成稿到文件夹 <small>.docx</small>';
+    els.downloadLabel.innerHTML = '导出 Word 成稿到文件夹 <small>.docx</small>';
   }
 
   async function initDesktop() {
@@ -192,7 +255,7 @@
       els.localNoteText.textContent = "本地桌面版 · 文档不出本机";
       els.underHintText.textContent = "成稿将直接导出到你选择的文件夹；原稿不会被修改，临时文件保存在应用数据目录。";
       updateDesktopControls(info);
-      // Keep the page in sync when the folder or format is changed from the native control window.
+      // Keep the page in sync when the folder is changed from the native control window.
       window.setInterval(async () => {
         if (state.busy || state.exporting) return;
         try {
@@ -203,34 +266,6 @@
     } catch (_error) { /* browser/development mode */ }
   }
 
-  function setFormatOption(format) {
-    if (!state.desktop || state.busy || state.exporting) return;
-    if (format === "pdf" && !(state.desktopInfo && state.desktopInfo.word_automation)) {
-      showToast("当前设备未检测到 Microsoft Word，PDF 导出暂不可用，请选择 DOCX。");
-      return;
-    }
-    if (format === state.exportFormat) return;
-    const previous = state.exportFormat;
-    state.exportFormat = format;
-    updateDesktopControls({ ...state.desktopInfo, export_format: format });
-    els.prefSaved.innerHTML = '<i aria-hidden="true"></i>正在保存…';
-    fetch("/api/desktop/config", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ export_format: format }) })
-      .then(async (response) => ({ response, data: await readJson(response) }))
-      .then(({ response, data }) => {
-        if (!response.ok || !data || !data.ok) throw new Error((data && data.error && data.error.message) || "保存导出格式失败");
-        state.desktopInfo = data;
-        els.prefSaved.innerHTML = '<i aria-hidden="true"></i>已保存到本机配置';
-      })
-      .catch((error) => {
-        state.exportFormat = previous;
-        updateDesktopControls({ ...state.desktopInfo, export_format: previous });
-        els.prefSaved.innerHTML = '<i aria-hidden="true"></i>未更改';
-        showToast(error.message || "无法保存导出格式，请重试。");
-      });
-  }
-
-  els.formatDocx.addEventListener("click", () => setFormatOption("docx"));
-  els.formatPdf.addEventListener("click", () => setFormatOption("pdf"));
   els.changeDirBtn.addEventListener("click", async () => {
     if (!state.desktop || state.busy || state.exporting) return;
     const oldHtml = els.changeDirBtn.innerHTML;
@@ -1338,7 +1373,8 @@
 
   // The Android download listener calls this after the file is actually saved.
   window.yelvDownloadFinished = (url, success) => {
-    const match = typeof url === "string" ? url.match(/\/api\/custom\/export\/([^/?#]+)/) : null;
+    const value = typeof url === "string" ? url : "";
+    const match = value.match(/\/api\/custom\/export\/([^/?#]+)/);
     if (!match) return;
     let templateId = match[1];
     try {
@@ -1394,7 +1430,7 @@
       let data = null;
       try { data = await response.json(); } catch (_error) { /* handled below */ }
       if (!response.ok || !data || !data.ok || !data.report || !data.download_url) return;
-      state.result = { job_id: data.job_id, report: data.report, download_url: data.download_url, pdf_url: data.pdf_url || null };
+      state.result = { job_id: data.job_id, report: data.report, download_url: data.download_url };
       renderSuccess(state.result, { scroll: false });
       showToast("已恢复上次排版结果");
     } catch (_error) { /* result expired or service unavailable */ }
@@ -1408,13 +1444,6 @@
     els.resultSuggestions.textContent = (report.suggestions || []).length;
     els.downloadLink.href = payload.download_url;
     if (!state.desktop) els.downloadLabel.innerHTML = report.layout ? '下载套版后的文档 <small>.docx</small>' : '下载排版后的论文 <small>.docx</small>';
-    if (payload.pdf_url) {
-      els.pdfDownloadLink.href = payload.pdf_url;
-      els.pdfDownloadLink.classList.remove("is-hidden");
-    } else {
-      els.pdfDownloadLink.classList.add("is-hidden");
-      els.pdfDownloadLink.removeAttribute("href");
-    }
     els.exportResult.classList.add("is-hidden");
     els.exportResult.classList.remove("is-fallback");
     els.downloadLink.classList.remove("is-exporting");
@@ -1538,30 +1567,23 @@
     state.exporting = true;
     els.downloadLink.classList.add("is-exporting");
     els.downloadLink.setAttribute("aria-busy", "true");
-    els.downloadLabel.textContent = state.exportFormat === "pdf" ? "正在由 Word 生成 PDF…" : "正在写入导出文件夹…";
+    els.downloadLabel.textContent = "正在写入导出文件夹…";
     try {
       let response;
       try {
-        response = await fetch(`/api/export/${state.result.job_id}`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ format: state.exportFormat }) });
+        response = await fetch(`/api/export/${state.result.job_id}`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" });
       } catch (_networkError) {
         throw new Error("无法连接本机服务，请确认桌面程序仍在运行后重试。");
       }
       const data = await readJson(response);
       if (!response.ok || !data || !data.ok) throw new Error((data && data.error && data.error.message) || `导出失败（HTTP ${response.status}），请重试。`);
-      const fellBack = Boolean(data.fallback) || data.actual_format !== data.requested_format;
-      els.exportResult.classList.remove("is-hidden");
-      els.exportResult.classList.toggle("is-fallback", fellBack);
-      els.exportResultTitle.textContent = fellBack ? "PDF 暂不可用，已回退导出 DOCX" : data.actual_format === "pdf" ? "PDF 已成功导出到所选文件夹" : "Word 成稿已成功导出到所选文件夹";
+      els.exportResult.classList.remove("is-hidden", "is-fallback");
+      els.exportResultTitle.textContent = "Word 成稿已成功导出到所选文件夹";
       els.exportSavedPath.textContent = data.saved_path;
-      if (data.warning) {
-        els.exportWarning.textContent = data.warning;
-        els.exportWarning.classList.remove("is-hidden");
-      } else {
-        els.exportWarning.classList.add("is-hidden");
-      }
+      els.exportWarning.classList.add("is-hidden");
       els.openFolderBtn.textContent = "打开文件夹";
       els.openFolderBtn.dataset.action = "open";
-      showToast(fellBack ? "PDF 不可用，已成功回退导出 DOCX。" : `已成功导出：${data.filename}`);
+      showToast(`已成功导出：${data.filename}`);
     } catch (error) {
       els.exportResult.classList.remove("is-hidden");
       els.exportResult.classList.add("is-fallback");
@@ -1593,10 +1615,6 @@
     window.setTimeout(() => showToast("已开始下载成稿，请到浏览器的下载列表查看。"), 220);
   });
 
-  els.pdfDownloadLink.addEventListener("click", () => {
-    window.setTimeout(() => showToast("正在生成 PDF，请稍候…"), 120);
-  });
-
   els.restartBtn.addEventListener("click", () => {
     if (state.busy) return;
     state.result = null;
@@ -1604,8 +1622,6 @@
     setBusy(false);
     els.uploadControls.classList.remove("is-hidden");
     els.resultPanel.classList.add("is-hidden");
-    els.pdfDownloadLink.classList.add("is-hidden");
-    els.pdfDownloadLink.removeAttribute("href");
     els.report.classList.add("is-hidden");
     els.exportResult.classList.add("is-hidden");
     els.exportResult.classList.remove("is-fallback");
@@ -1631,11 +1647,12 @@
   }
 
   // custom template events
-  els.rulePickerTrigger.addEventListener("click", (event) => {
+  els.rulePickerTrigger.addEventListener("click", async (event) => {
     event.stopPropagation();
     if (!state.customMeta) return;
     const menuHidden = els.rulePickerMenu.classList.contains("is-hidden");
     if (menuHidden) {
+      if (!state.layoutMeta) await loadLayoutSummary();
       renderActiveRuleSelect();
       els.rulePickerMenu.classList.remove("is-hidden");
     } else {
@@ -1867,9 +1884,27 @@
     event.returnValue = "";
   });
 
+  // Layout templates require python-docx/lxml on the Python side. Defer that
+  // import until the template area is near the viewport or the rule picker is
+  // opened, so the home screen becomes usable without waiting for it.
+  if ("IntersectionObserver" in window && els.layoutTemplateList) {
+    const layoutObserver = new IntersectionObserver((entries, observer) => {
+      if (state.layoutMeta || !entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      loadLayoutSummary();
+    }, { rootMargin: "240px 0px" });
+    layoutObserver.observe(els.layoutTemplateList);
+  }
+
+  if (els.coverUploadBtn && els.coverInput) {
+    els.coverUploadBtn.addEventListener("click", () => els.coverInput.click());
+    els.coverInput.addEventListener("change", () => uploadCoverTemplate(els.coverInput.files && els.coverInput.files[0]));
+  }
+  if (els.coverResetBtn) els.coverResetBtn.addEventListener("click", resetCoverTemplate);
+
   loadRules();
   loadCustomSummary();
-  loadLayoutSummary();
+  loadCoverSummary();
   restoreLastResult();
   initDesktop();
 })();

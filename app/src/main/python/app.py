@@ -27,7 +27,6 @@ from engine.desktop_config import DesktopSettings, ExportDirectoryError, clear_d
 from engine.paths import is_frozen, resource_root, user_data_dir  # noqa: E402
 from engine.rules import public_rules_for_ui, public_rules_summary_for_ui  # noqa: E402
 from engine.custom_templates import CustomTemplateStore, TemplateValidationError  # noqa: E402
-from engine.layout_templates import LayoutTemplateError, LayoutTemplateStore, apply_layout_template, repair_docx  # noqa: E402
 
 ENGINE_NAME = "页律论文排版引擎"
 ENGINE_VERSION = "1.0.0"
@@ -60,7 +59,6 @@ SAMPLE_FILES = {
     "original": (SAMPLES / "示例论文_未排版原稿.docx", "示例论文_未排版原稿.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", True),
     "legacy": (SAMPLES / "示例论文_旧版原稿.doc", "示例论文_旧版原稿.doc", "application/msword", True),
     "final": (SAMPLES / "示例论文_一键排版成稿.docx", "示例论文_成稿_页律排版示例.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", True),
-    "preview": (SAMPLES / "示例论文_成稿预览.pdf", "示例论文_成稿预览.pdf", "application/pdf", False),
     "report": (SAMPLES / "示例论文_排版报告.json", "示例论文_排版报告.json", "application/json; charset=utf-8", True),
 }
 
@@ -90,7 +88,8 @@ def jobs_dir() -> Path:
 
 
 _CUSTOM_STORE: CustomTemplateStore | None = None
-_LAYOUT_STORE: LayoutTemplateStore | None = None
+_LAYOUT_STORE = None
+_COVER_STORE = None
 
 
 def custom_store() -> CustomTemplateStore:
@@ -100,14 +99,26 @@ def custom_store() -> CustomTemplateStore:
     return _CUSTOM_STORE
 
 
-def layout_store() -> LayoutTemplateStore:
+def cover_store():
+    global _COVER_STORE
+    if _COVER_STORE is None:
+        from engine.cover_templates import CoverTemplateStore
+        _COVER_STORE = CoverTemplateStore(RUNTIME)
+    return _COVER_STORE
+
+
+def layout_store():
     global _LAYOUT_STORE
     if _LAYOUT_STORE is None:
+        # Layout templates are the only startup user of python-docx/lxml.
+        # Import them on first use so the home screen does not pay for them.
+        from engine.layout_templates import LayoutTemplateStore
         _LAYOUT_STORE = LayoutTemplateStore(RUNTIME)
     return _LAYOUT_STORE
 
 
 def _layout_error(exc: Exception):
+    from engine.layout_templates import LayoutTemplateError
     if isinstance(exc, LayoutTemplateError):
         return api_error(str(exc), "LAYOUT_INVALID", 400)
     log.exception("版式模板操作失败")
@@ -295,6 +306,7 @@ def layout_import():
             log.warning("清除规则模板激活状态失败：%s", exc)
         return jsonify({"ok": True, "template": template, "warnings": warnings, "active": active})
     except Exception as exc:
+        from engine.layout_templates import LayoutTemplateError
         if isinstance(exc, LayoutTemplateError):
             return api_error(str(exc), "LAYOUT_INVALID", 400)
         log.exception("版式模板导入失败：%s", original_name)
@@ -475,6 +487,40 @@ def custom_export(template_id: str):
     return send_file(io.BytesIO(data.encode("utf-8")), mimetype="application/json", as_attachment=True, download_name=filename, max_age=0)
 
 
+@app.get("/api/cover/summary")
+def cover_summary():
+    return jsonify({"ok": True, "cover": cover_store().summary()})
+
+
+@app.post("/api/cover/upload")
+def cover_upload():
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        return api_error("请选择要上传的封面模板文件。", "COVER_FILE_MISSING", 400)
+    original_name = Path(upload.filename).name
+    ext = Path(original_name).suffix.lower()
+    if ext not in (".docx", ".doc"):
+        return api_error("封面模板仅支持 .docx 或 .doc 文件。", "COVER_FILE_TYPE", 415)
+    with tempfile.TemporaryDirectory(prefix="yelv-cover-up-") as tmp:
+        source = Path(tmp) / ("cover" + ext)
+        upload.save(str(source))
+        try:
+            summary = cover_store().save(source, original_name)
+        except Exception as exc:
+            from engine.cover_templates import CoverTemplateError
+
+            if isinstance(exc, CoverTemplateError):
+                return api_error(exc.message, "COVER_INVALID", 422)
+            log.exception("封面模板识别失败：%s", original_name)
+            return api_error("封面模板识别失败，请确认文件是有效的封面 Word 文档。", "COVER_FAILED", 500)
+    return jsonify({"ok": True, "cover": summary})
+
+
+@app.post("/api/cover/reset")
+def cover_reset():
+    return jsonify({"ok": True, "cover": cover_store().reset()})
+
+
 @app.post("/api/format")
 def format_route():
     from engine import format_document
@@ -501,11 +547,23 @@ def format_route():
         upload.save(str(input_path))
         log.info("收到%s任务 %s：%s（%s 字节）", "套版" if active_layout else "排版", job_id[:8], original_name, input_path.stat().st_size)
         if active_layout:
+            from engine.layout_templates import apply_layout_template
             report = apply_layout_template(active_layout, layout_store().template_path(active_layout["id"]), input_path, output_path, original_name)
             (job_dir / "report.json").write_text(json.dumps(report, ensure_ascii=False), encoding="utf-8")
         else:
             ruleset = custom_store().merged_ruleset()
-            report = format_document(input_path, output_path, original_name, refresh_toc=True, write_report=job_dir / "report.json", ruleset=ruleset)
+            cover_path = cover_store().active_path()
+            cover_name = cover_store().active_name() if cover_path is not None else None
+            report = format_document(
+                input_path,
+                output_path,
+                original_name,
+                refresh_toc=True,
+                write_report=job_dir / "report.json",
+                ruleset=ruleset,
+                cover_template=cover_path,
+                cover_name=cover_name,
+            )
             try:
                 (job_dir / "ruleset.json").write_text(json.dumps(ruleset, ensure_ascii=False), encoding="utf-8")
             except OSError as exc:
@@ -519,7 +577,6 @@ def format_route():
             "job_id": job_id,
             "report": report,
             "download_url": f"/api/download/{job_id}",
-            "pdf_url": (None if active_layout else (f"/api/pdf/{job_id}" if os.environ.get("YELV_PDF_DOWNLOAD") == "1" else None)),
             "desktop_export_available": DESKTOP_SETTINGS is not None,
         })
     except FormattingError as exc:
@@ -568,7 +625,6 @@ def _job_result_payload(job_id: str) -> dict | None:
         "job_id": job_id,
         "report": report,
         "download_url": f"/api/download/{job_id}",
-        "pdf_url": (f"/api/pdf/{job_id}" if os.environ.get("YELV_PDF_DOWNLOAD") == "1" else None),
     }
 
 
@@ -578,42 +634,6 @@ def job_result(job_id: str):
     if payload is None:
         return api_error("排版结果已失效或已过期清理。请重新上传排版。", "JOB_NOT_FOUND", 404)
     return jsonify({"ok": True, **payload})
-
-
-@app.get("/api/pdf/<job_id>")
-def download_pdf(job_id: str):
-    path = _job_file(job_id)
-    if path is None:
-        return api_error("PDF 文件已失效或已过期清理。请重新上传排版。", "JOB_NOT_FOUND", 404)
-    report_path = path.parent / "report.json"
-    try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except Exception:
-        report = {}
-    if report.get("layout"):
-        return api_error("版式模板第一版只支持输出 DOCX，PDF 暂不可用。", "PDF_NOT_SUPPORTED", 400)
-    pdf_path = path.parent / "formatted.pdf"
-    ruleset = None
-    try:
-        snapshot = path.parent / "ruleset.json"
-        if snapshot.is_file():
-            loaded = json.loads(snapshot.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict) and loaded.get("rules"):
-                ruleset = loaded
-    except Exception as exc:
-        log.warning("读取本次规则快照失败 %s：%s", job_id[:8], exc)
-    try:
-        if not pdf_path.is_file() or pdf_path.stat().st_mtime < path.stat().st_mtime:
-            from engine.pdf_render import render_pdf
-            info = render_pdf(path, report.get("toc", {}).get("entries", []), pdf_path, ruleset=ruleset)
-            log.info("PDF 生成完成 %s：%s 页（成稿 %s 页）", job_id[:8], info.get("pdf_pages"), info.get("document_pages"))
-        name = report.get("output", {}).get("download_name") or "论文_已排版.docx"
-        name = Path(name).with_suffix(".pdf").name
-        return send_file(str(pdf_path), as_attachment=True, download_name=name, mimetype="application/pdf", max_age=0)
-    except Exception as exc:
-        log.exception("生成 PDF 失败 %s", job_id[:8])
-        detail = f"{type(exc).__name__}: {str(exc)[:140]}"
-        return api_error("生成 PDF 失败，请确认手机系统字体完整后重试，或先下载 DOCX。", "PDF_FAILED", 500, detail=detail)
 
 
 @app.get("/api/download/<job_id>")
@@ -663,9 +683,9 @@ def export_to_desktop_folder(job_id: str):
     data = json_object_body()
     if data is None:
         return api_error("请求体必须是 JSON 对象", "INVALID_REQUEST", 400)
-    requested = str(data.get("format") or settings.export_format).lower()
-    if requested not in ("docx", "pdf"):
-        return api_error("导出格式仅支持 docx 或 pdf。", "INVALID_EXPORT_FORMAT", 400)
+    requested = str(data.get("format") or "docx").lower()
+    if requested != "docx":
+        return api_error("桌面导出仅支持 DOCX 成稿。", "INVALID_EXPORT_FORMAT", 400)
     try:
         report = json.loads((job_docx.parent / "report.json").read_text(encoding="utf-8"))
         docx_name = report.get("output", {}).get("download_name") or "论文_已排版.docx"
@@ -673,45 +693,18 @@ def export_to_desktop_folder(job_id: str):
         docx_name = "论文_已排版.docx"
     stem = Path(docx_name).stem
     token = _task_begin("导出：" + stem)
-    temp_pdf: Path | None = None
     try:
         export_dir = prepare_writable_directory(settings.export_dir)
-        actual_format = requested
-        warning = None
-        if requested == "pdf":
-            target = _unique_destination(export_dir, stem + ".pdf")
-            pdf_ok = False
-            if _word_available():
-                from engine.toc_refresh import export_pdf_with_word
-                temp_pdf = target.with_name(f".{stem}.{uuid.uuid4().hex[:8]}.exporting.pdf")
-                outcome = export_pdf_with_word(job_docx, temp_pdf)
-                if outcome.get("ok") and temp_pdf.is_file() and temp_pdf.stat().st_size > 1000:
-                    try:
-                        os.replace(temp_pdf, target)
-                        pdf_ok = True
-                    except OSError as exc:
-                        log.exception("保存导出的 PDF 失败")
-                        outcome = {"reason": f"保存 PDF 失败：{exc}"}
-                if not pdf_ok:
-                    warning = outcome.get("reason") or "PDF 导出未生成有效文件。"
-            else:
-                warning = "当前设备未检测到可用的 Microsoft Word，PDF 导出不可用。"
-            if not pdf_ok:
-                fallback_reason = warning
-                actual_format = "docx"
-                target = _unique_destination(export_dir, stem + ".docx")
-                _save_job_docx(job_docx, target)
-                warning = f"{fallback_reason} 已改为导出可编辑的 DOCX 成稿；你可以打开成稿后按 Ctrl+A、F9 更新目录，再另存为 PDF。"
-                log.warning("PDF 导出回退为 DOCX：%s", fallback_reason)
-        else:
-            target = _unique_destination(export_dir, stem + ".docx")
-            _save_job_docx(job_docx, target)
-        log.info("成稿导出成功 job=%s format=%s → %s", job_id[:8], actual_format, target)
-        payload = {
-            "ok": True, "saved_path": str(target), "filename": target.name, "directory": str(export_dir), "requested_format": requested,
-            "actual_format": actual_format, "fallback": bool(warning), "size_bytes": target.stat().st_size, "warning": warning,
-        }
-        return jsonify(payload)
+        target = _unique_destination(export_dir, stem + ".docx")
+        _save_job_docx(job_docx, target)
+        log.info("成稿导出成功 job=%s → %s", job_id[:8], target)
+        return jsonify({
+            "ok": True,
+            "saved_path": str(target),
+            "filename": target.name,
+            "directory": str(export_dir),
+            "size_bytes": target.stat().st_size,
+        })
     except ExportDirectoryError as exc:
         log.warning("导出目录不可用：%s", exc)
         return api_error(str(exc), "EXPORT_DIR_NOT_WRITABLE", 422)
@@ -722,12 +715,6 @@ def export_to_desktop_folder(job_id: str):
         log.exception("导出时发生未处理异常 job=%s", job_id[:8])
         return api_error("导出时发生意外错误，请检查导出目录后重试。", "EXPORT_FAILED", 500)
     finally:
-        if temp_pdf is not None:
-            try:
-                temp_pdf.unlink(missing_ok=True)
-                temp_pdf.with_name("~$" + temp_pdf.name).unlink(missing_ok=True)
-            except OSError:
-                pass
         _task_end(token)
 
 
@@ -757,10 +744,8 @@ def desktop_config():
     try:
         if "export_format" in data:
             fmt = str(data.get("export_format") or "").lower()
-            if fmt not in ("docx", "pdf"):
-                return api_error("导出格式仅支持 docx 或 pdf。", "INVALID_EXPORT_FORMAT", 400)
-            if fmt == "pdf" and not _word_available():
-                return api_error("当前设备未检测到可用的 Microsoft Word，暂时不能选择 PDF 导出；仍可导出 DOCX 成稿。", "PDF_EXPORT_UNAVAILABLE", 409)
+            if fmt != "docx":
+                return api_error("当前仅支持导出 DOCX 成稿。", "INVALID_EXPORT_FORMAT", 400)
             settings.set_export_format(fmt)
         if "export_dir" in data:
             try:

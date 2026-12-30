@@ -137,6 +137,9 @@ def make_pPr(
     outline_level: int | None = None,
     tabs: Iterable[dict] | None = None,
     widow_control: bool = False,
+    num_id: int | None = None,
+    num_level: int = 0,
+    hanging_twips: int | None = None,
     mark_rpr=None,
     snap_to_grid: bool = False,
 ):
@@ -148,6 +151,10 @@ def make_pPr(
     if page_break_before:
         add(ppr, "pageBreakBefore")
     add(ppr, "widowControl", val="1" if widow_control else "0")
+    if num_id is not None:
+        numpr = add(ppr, "numPr")
+        add(numpr, "ilvl", val=str(num_level))
+        add(numpr, "numId", val=str(num_id))
     if tabs:
         tabs_el = add(ppr, "tabs")
         for tab in tabs:
@@ -161,7 +168,9 @@ def make_pPr(
     add(ppr, "spacing", **spacing)
 
     ind = {}
-    if first_line_chars is not None:
+    if hanging_twips is not None:
+        ind["hanging"] = hanging_twips
+    elif first_line_chars is not None:
         ind["firstLineChars"] = int(round(first_line_chars * 100))
         ind["firstLine"] = first_line_twips if first_line_twips is not None else int(round(first_line_chars * 240))
     elif first_line_twips is not None:

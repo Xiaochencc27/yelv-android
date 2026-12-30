@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#142D3B">
   <title>页律 · 论文一键排版</title>
   <link rel="icon" type="image/png" href="/assets/jishou-emblem.png">
-  <link rel="stylesheet" href="/static/app.css?v=2.1.0-r7">
-  <link rel="stylesheet" href="/static/page-transitions.css?v=2.1.0-r7">
-  <link rel="stylesheet" href="/static/interaction-feedback.css?v=2.1.0-r7">
-  <script src="/static/page-transitions.js?v=2.1.0-r7"></script>
+  <link rel="stylesheet" href="/static/app.css?v=2.1.1-r6">
+  <link rel="stylesheet" href="/static/page-transitions.css?v=2.1.1-r6">
+  <link rel="stylesheet" href="/static/interaction-feedback.css?v=2.1.1-r6">
+  <script src="/static/page-transitions.js?v=2.1.1-r6"></script>
 </head>
 <body>
   <a class="skip-link" href="#workspace">跳到排版工作台</a>
@@ -35,7 +35,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="eyebrow-line"></span>吉首大学商学院 · 本科毕业论文</p>
         <h1>一键排好论文，<br><span class="accent-hand">把时间留给研究。</span></h1>
-        <p class="lead">上传 Word 原稿，页律会识别题名、摘要、标题层级、图表与参考文献，依照商学院模板内置的 <strong>61 条规范</strong>完成排版，并逐项告诉你：哪些已经排好，哪些仍需亲自确认。</p>
+        <p class="lead">上传 Word 原稿，页律会识别题名、摘要、标题层级、图表与参考文献，依照商学院模板内置的 <strong>62 条规范</strong>完成排版，并逐项告诉你：哪些已经排好，哪些仍需亲自确认。</p>
         <div class="hero-promises" role="list" aria-label="产品特点">
           <div role="listitem"><span class="promise-icon" aria-hidden="true">✓</span><span><strong>只改格式</strong><small>不改写、不编造论文内容</small></span></div>
           <div role="listitem"><span class="promise-icon" aria-hidden="true">✓</span><span><strong>规则内置</strong><small>无需再次上传格式模板</small></span></div>
@@ -56,7 +56,7 @@
         <section class="desk" aria-labelledby="deskTitle">
           <div class="desk-top">
             <div>
-              <p class="desk-kicker">FORMAT DESK <span>/</span> 排版工作台 <span class="app-version">· 手机版 v2.0.0</span></p>
+              <p class="desk-kicker">FORMAT DESK <span>/</span> 排版工作台 <span class="app-version">· 手机版 v2.1.1</span></p>
               <h2 id="deskTitle">把原稿交给规则。</h2>
             </div>
             <span class="rule-version" id="rulesetVersion">规则集 v2026.12</span>
@@ -74,19 +74,25 @@
             <a href="#custom" class="rule-use-manage">自定义排版</a>
           </div>
 
+          <div class="cover-use-row" id="coverUseRow">
+            <span class="rule-use-label">封面模板：</span>
+            <button type="button" class="cover-picker-trigger" id="coverUploadBtn" title="点击上传封面模板（.docx / .doc）" aria-label="上传封面模板">
+              <span id="coverCurrentName">内置封面（本科生毕业论文）</span>
+              <span class="cover-picker-caret" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="cover-reset-link is-hidden" id="coverResetBtn">恢复内置</button>
+            <input type="file" id="coverInput" accept=".docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+          </div>
+          <p class="cover-hint" id="coverHint">点击封面框上传自己的封面模板（.docx / .doc），软件会自动识别信息栏并保存。</p>
+
           <div class="desktop-prefs is-hidden" id="desktopPrefs" aria-label="桌面版导出设置">
             <div class="pref-head"><span class="pref-kicker">EXPORT DESK</span><span class="pref-title">成稿导出设置</span><span class="pref-saved" id="prefSaved"><i aria-hidden="true"></i>自动保存</span></div>
             <div class="pref-row">
-              <div class="format-picker" role="radiogroup" aria-label="选择导出格式">
-                <button type="button" class="format-option is-selected" id="formatDocx" data-format="docx" role="radio" aria-checked="true"><span class="fmt-dot" aria-hidden="true"></span>Word 成稿 <small>.docx</small></button>
-                <button type="button" class="format-option" id="formatPdf" data-format="pdf" role="radio" aria-checked="false"><span class="fmt-dot" aria-hidden="true"></span>PDF 文档 <small>.pdf</small></button>
-              </div>
               <button type="button" class="folder-picker" id="changeDirBtn" title="更改成稿默认导出文件夹">
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.2h8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
                 <span class="folder-label">导出到</span><span class="folder-path" id="exportDirText">正在读取…</span><span class="folder-change">更改</span>
               </button>
             </div>
-            <p class="pref-note" id="pdfNote"><span class="pdf-note-dot" aria-hidden="true">PDF</span><span>由本机 Microsoft Word 导出，排版与成稿一致；没有 Word 时将回退为 DOCX。</span></p>
           </div>
 
           <div id="uploadControls">
@@ -152,10 +158,6 @@
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span id="downloadLabel">下载排版后的论文 <small>.docx</small></span>
               </a>
-              <a class="download-btn pdf-download-btn is-hidden" id="pdfDownloadLink" href="#" download>
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3v5h5M9 13h6M9 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <span>下载 PDF 阅读版 <small>.pdf</small></span>
-              </a>
             </div>
             <div class="export-result is-hidden" id="exportResult" role="status" aria-live="polite">
               <div class="export-result-head"><span class="export-tick" aria-hidden="true">✓</span><strong id="exportResultTitle">已导出到所选文件夹</strong><button type="button" id="openFolderBtn">打开文件夹</button></div>
@@ -167,7 +169,7 @@
               <span aria-hidden="true">·</span>
               <button type="button" id="restartBtn">再排一篇</button>
             </div>
-            <p class="result-fine">成稿 DOCX 可直接用 Microsoft Word 或 WPS 打开，PDF 可直接阅读或打印。下载链接在本机临时保留 6 小时。</p>
+            <p class="result-fine">成稿 DOCX 可直接用 Microsoft Word 或 WPS 打开。下载链接在本机临时保留 6 小时。</p>
           </div>
         </section>
       </div>
@@ -235,13 +237,13 @@
               </div>
               <div class="report-stamp-row">
                 <span class="report-seal" aria-hidden="true">页律<br>校核</span>
-                <p><strong>规则集 v<span id="reportRulesVersion">2026.12</span></strong><br><span id="reportTimestamp"></span> · 共引用模板规则 <span id="reportRulesTotal">61</span> 条</p>
+                <p><strong>规则集 v<span id="reportRulesVersion">2026.12</span></strong><br><span id="reportTimestamp"></span> · 共引用模板规则 <span id="reportRulesTotal">62</span> 条</p>
               </div>
             </div>
           </aside>
         </div>
         <footer class="report-footer">
-          <span>规则来源：吉首大学商学院本科毕业论文格式模板（10 页）</span><span class="footer-dot">·</span><span>手机版 v2.0.0 · 排版引擎 v1.0.0</span><span class="footer-dot">·</span><span>自动排版不等于学术审查，请务必完成人工确认。</span>
+          <span>规则来源：吉首大学商学院本科毕业论文格式模板（10 页）</span><span class="footer-dot">·</span><span>手机版 v2.1.1 · 排版引擎 v1.0.0</span><span class="footer-dot">·</span><span>自动排版不等于学术审查，请务必完成人工确认。</span>
         </footer>
       </div>
     </section>
@@ -373,6 +375,6 @@
   </div>
 
   <div class="toast is-hidden" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=2.1.0-r7" defer></script>
+  <script src="/static/app.js?v=2.1.1-r6" defer></script>
 </body>
 </html>

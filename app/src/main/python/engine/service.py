@@ -96,7 +96,7 @@ def safe_output_stem(filename: str) -> str:
     return stem[:80] or "论文"
 
 
-def format_document(input_path: str | Path, output_path: str | Path, original_filename: str | None = None, *, refresh_toc: bool = True, write_report: str | Path | None = None, ruleset: dict | None = None) -> dict:
+def format_document(input_path: str | Path, output_path: str | Path, original_filename: str | None = None, *, refresh_toc: bool = True, write_report: str | Path | None = None, ruleset: dict | None = None, cover_template: str | Path | None = None, cover_name: str | None = None) -> dict:
     input_path = Path(input_path).resolve()
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -154,7 +154,7 @@ def format_document(input_path: str | Path, output_path: str | Path, original_fi
     citation_pattern = next(r for r in ruleset["rules"] if r["id"] == "body.citations")["spec"]["pattern"]
     renumber_citations_and_references(model, citation_pattern)
 
-    result = DocumentFormatter(doc, model, ruleset).build()
+    result = DocumentFormatter(doc, model, ruleset, cover_template=cover_template, cover_name=cover_name).build()
     temp_output = output_path.with_name(output_path.name + ".part")
     try:
         result.document.save(str(temp_output))

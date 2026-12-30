@@ -1,15 +1,23 @@
 from __future__ import annotations
 
+import io
 import re
+import unicodedata
+import uuid
 from collections import defaultdict
+from copy import deepcopy
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
+from docx import Document
 from docx.enum.section import WD_SECTION
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Cm
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.opc.packuri import PackURI
+from docx.parts.image import ImagePart
 
+from .cover_templates import BUILTIN_FIELDS as BUILTIN_COVER_FIELDS
+from .cover_templates import cover_blocks, recognize_cover
+from .citations import _split_citation as split_citation_marker
 from .analyzer import (
     ThesisModel,
     cjk_count,
@@ -19,7 +27,6 @@ from .analyzer import (
     split_en_title,
 )
 from .ooxml import (
-    HEI,
     LATIN,
     SONG,
     W_NS,
@@ -31,9 +38,7 @@ from .ooxml import (
     make_rpr,
     make_run,
     make_tab_run,
-    pt_to_half,
     sub,
-    twips,
     w,
 )
 from .rules import load_ruleset
@@ -42,6 +47,28 @@ from .paths import resource_root
 
 ROOT = resource_root()
 W_NS_LOCAL = W_NS
+R_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+R_EMBED = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
+R_LINK = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}link"
+
+_CROSSREF_RE = re.compile(
+    r"(?P<kind>(?:(?<!代)(?<!发)(?<!列)(?<!报)(?<!课)(?<!年)(?<!词)(?<!附)表"
+    r"|(?<!试)(?<!意)(?<!地)(?<!版)(?<!插)(?<!绘)(?<!构)(?<!草)(?<!蓝)图))"
+    r"\s*(?P<num>[0-9０-９]+(?:\s*[-—–.．]\s*[0-9０-９]+)?)"
+)
+
+
+def _normalize_ref_label(text: str) -> str:
+    value = unicodedata.normalize("NFKC", text or "")
+    value = re.sub(r"[\s\u3000]+", "", value)
+    return value.replace("．", ".").replace("—", "-").replace("–", "-")
+
+
+def _wrap_run_bookmark(paragraph, run, name: str, bookmark_id: int) -> None:
+    start = sub("bookmarkStart", id=str(bookmark_id), name=name)
+    end = sub("bookmarkEnd", id=str(bookmark_id))
+    run.addprevious(start)
+    run.addnext(end)
 
 
 @dataclass
@@ -54,7 +81,7 @@ class BuildResult:
 
 
 class DocumentFormatter:
-    def __init__(self, doc, model: ThesisModel, ruleset: dict | None = None):
+    def __init__(self, doc, model: ThesisModel, ruleset: dict | None = None, *, cover_template=None, cover_name: str | None = None):
         self.doc = doc
         self.model = model
         self.ruleset = ruleset or load_ruleset()
@@ -71,7 +98,16 @@ class DocumentFormatter:
         self._emitted_main = False
         self._h1_seen = 0
         self._toc_seq = 0
-        self._asset = ROOT / self.rd["cover.brand"]["spec"]["wordmark_asset"]
+        self._cover_template = cover_template
+        self._cover_name = cover_name
+        self._cover_page: dict[str, int] | None = None
+        self._ref_seq = 0
+        self._crossrefs: dict[str, tuple[str, int, str]] = {}
+        self._crossref_targets: set[str] = set()
+        self._cite_seq = 0
+        self._citation_targets: dict[int, tuple[str, int]] = {}
+        self._citation_field_targets: set[int] = set()
+        self._ref_num_id: int | None = None
 
     def s(self, rule_id: str) -> dict:
         return self.rd[rule_id]["spec"]
@@ -124,7 +160,103 @@ class DocumentFormatter:
                 name = self._new_bookmark(f"block:{i}")
                 block["bookmark"] = name
                 self.toc_items.append({"title": "参考文献", "level": 1, "bookmark": name, "page": "00", "key": f"block:{i}"})
+            elif typ == "appendix_heading":
+                name = self._new_bookmark(f"block:{i}")
+                block["bookmark"] = name
+                self.toc_items.append({"title": block["text"], "level": 1, "bookmark": name, "page": "00", "key": f"block:{i}"})
         return None
+
+    def _collect_crossrefs(self) -> None:
+        for block in self.model.body:
+            if block.get("type") not in ("table", "figure"):
+                continue
+            caption = block.get("caption")
+            if not caption:
+                continue
+            label = caption.get("label") or ""
+            key = _normalize_ref_label(label)
+            if not key:
+                continue
+            self._ref_seq += 1
+            name = f"_YlRef{self._ref_seq:03d}"
+            bookmark_id = 5000 + self._ref_seq
+            caption["bookmark"] = name
+            caption["bookmark_id"] = bookmark_id
+            self._crossrefs.setdefault(key, (name, bookmark_id, label))
+
+    def _collect_citation_targets(self) -> None:
+        next_number = 1
+        for block in self.model.body:
+            if block.get("type") != "ref":
+                continue
+            number = block.get("ref_number")
+            try:
+                number = int(number) if number is not None else next_number
+            except (TypeError, ValueError):
+                number = next_number
+            next_number = max(next_number, number + 1)
+            self._cite_seq += 1
+            name = f"_YlCite{self._cite_seq:03d}"
+            bookmark_id = 6000 + self._cite_seq
+            block["citation_bookmark"] = name
+            block["citation_bookmark_id"] = bookmark_id
+            self._citation_targets[number] = (name, bookmark_id)
+
+    def _ensure_reference_numbering(self) -> None:
+        if not any(block.get("type") == "ref" for block in self.model.body):
+            return
+        try:
+            numbering = self.doc.part.numbering_part.element
+        except (KeyError, NotImplementedError):
+            from docx.opc.constants import CONTENT_TYPE as CT
+            from docx.oxml import parse_xml
+            from docx.oxml.ns import nsdecls
+            from docx.parts.numbering import NumberingPart
+
+            element = parse_xml(f"<w:numbering {nsdecls('w')}/>")
+            part = NumberingPart(PackURI("/word/numbering.xml"), CT.WML_NUMBERING, element, self.doc.part.package)
+            self.doc.part.relate_to(part, RT.NUMBERING)
+            numbering = element
+        abstract_ids: list[int] = []
+        for node in numbering.findall(w("abstractNum")):
+            try:
+                abstract_ids.append(int(node.get(w("abstractNumId"))))
+            except (TypeError, ValueError):
+                continue
+        num_ids: list[int] = []
+        for node in numbering.findall(w("num")):
+            try:
+                num_ids.append(int(node.get(w("numId"))))
+            except (TypeError, ValueError):
+                continue
+        abstract_id = max(abstract_ids, default=-1) + 1
+        num_id = max(num_ids, default=0) + 1
+        abstract = sub("abstractNum", abstractNumId=str(abstract_id))
+        add(abstract, "nsid", val=uuid.uuid4().hex[:8].upper())
+        add(abstract, "multiLevelType", val="singleLevel")
+        add(abstract, "tmpl", val=uuid.uuid4().hex[:8].upper())
+        level = add(abstract, "lvl", ilvl="0")
+        add(level, "start", val="1")
+        add(level, "numFmt", val="decimal")
+        add(level, "lvlText", val="[%1]")
+        add(level, "lvlJc", val="left")
+        level_ppr = add(level, "pPr")
+        tabs = add(level_ppr, "tabs")
+        add(tabs, "tab", val="num", pos="420")
+        add(level_ppr, "ind", left="420", hanging="420")
+        level_rpr = add(level, "rPr")
+        add(level_rpr, "rFonts", ascii=self.latin, hAnsi=self.latin, eastAsia=SONG, cs=self.latin)
+        add(level_rpr, "sz", val="21")
+        add(level_rpr, "szCs", val="21")
+        first_num = numbering.find(w("num"))
+        if first_num is not None:
+            first_num.addprevious(abstract)
+        else:
+            numbering.append(abstract)
+        num = sub("num", numId=str(num_id))
+        add(num, "abstractNumId", val=str(abstract_id))
+        numbering.append(num)
+        self._ref_num_id = num_id
 
     # ---------- low-level body helpers ----------
     def _append(self, element) -> None:
@@ -147,132 +279,381 @@ class DocumentFormatter:
         self._pending_blank = blank_after
 
     # ---------- cover ----------
+    _PPR_ORDER = (
+        "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl",
+        "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens",
+        "kinsoku", "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE",
+        "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind",
+        "contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection",
+        "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr",
+        "sectPr", "pPrChange",
+    )
+    _RPR_ORDER = (
+        "rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike",
+        "dstrike", "outline", "shadow", "emboss", "imprint", "noProof", "snapToGrid",
+        "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz",
+        "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText", "vertAlign",
+        "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath",
+    )
+
+    def _remap_cover_images(self, root, rid_map: dict[str, str]) -> None:
+        for node in root.iter():
+            for attr in (R_ID, R_EMBED, R_LINK):
+                old = node.get(attr)
+                if old in rid_map:
+                    node.set(attr, rid_map[old])
+
+    def _import_cover_image(self, rel) -> str:
+        blob = rel.target_part.blob
+        try:
+            new_rid, _image = self.doc.part.get_or_add_image(io.BytesIO(blob))
+            return new_rid
+        except Exception:
+            # Formats python-docx cannot parse (SVG, EMF, WMF, ...) are copied
+            # verbatim as package parts so Word still renders them.
+            content_type = getattr(rel.target_part, "content_type", None) or "application/octet-stream"
+            ext = rel.target_part.partname.ext or "bin"
+            package = self.doc.part.package
+            existing = {str(part.partname) for part in package.iter_parts()}
+            index = 1
+            while True:
+                partname = PackURI(f"/word/media/yelvCover{index}.{ext}")
+                if str(partname) not in existing:
+                    break
+                index += 1
+            part = ImagePart(partname, content_type, blob, image=None)
+            return self.doc.part.relate_to(part, RT.IMAGE)
+
+    @staticmethod
+    def _sort_props(parent, order: tuple[str, ...]) -> None:
+        ranking = {tag: index for index, tag in enumerate(order)}
+        children = list(parent)
+        children.sort(key=lambda child: ranking.get(child.tag.split("}")[-1], 999))
+        for child in children:
+            parent.remove(child)
+        for child in children:
+            parent.append(child)
+
+    def _ensure_cover_run_props(self, rpr) -> None:
+        rfonts = rpr.find(w("rFonts"))
+        if rfonts is None:
+            rfonts = sub("rFonts")
+            rpr.insert(0, rfonts)
+        for key, value in (("ascii", LATIN), ("hAnsi", LATIN), ("eastAsia", SONG), ("cs", LATIN)):
+            if not rfonts.get(w(key)):
+                rfonts.set(w(key), value)
+        if rpr.find(w("sz")) is None:
+            rpr.append(sub("sz", val="21"))
+        if rpr.find(w("szCs")) is None:
+            rpr.append(sub("szCs", val="21"))
+        self._sort_props(rpr, self._RPR_ORDER)
+
+    def _isolate_cover_formatting(self, root) -> None:
+        # Cover paragraphs were authored against the cover template's Normal
+        # style (no indent, single spacing). The target document often carries
+        # a body Normal with first-line indents and 1.5 spacing, which would
+        # otherwise deform the cover, so pin every property explicitly.
+        for p in root.iter(w("p")):
+            ppr = p.find(w("pPr"))
+            if ppr is None:
+                ppr = sub("pPr")
+                p.insert(0, ppr)
+            tags = {child.tag.split("}")[-1] for child in ppr}
+            if "widowControl" not in tags:
+                ppr.append(sub("widowControl", val="0"))
+            spacing = ppr.find(w("spacing"))
+            if spacing is None:
+                spacing = sub("spacing")
+                ppr.append(spacing)
+            for key, value in (("before", "0"), ("after", "0"), ("line", "240"), ("lineRule", "auto")):
+                if not spacing.get(w(key)):
+                    spacing.set(w(key), value)
+            indent = ppr.find(w("ind"))
+            if indent is None:
+                indent = sub("ind")
+                ppr.append(indent)
+            for key, value in (("firstLineChars", "0"), ("firstLine", "0"), ("left", "0"), ("right", "0")):
+                if indent.get(w(key)) is None:
+                    indent.set(w(key), value)
+            if "jc" not in tags:
+                ppr.append(sub("jc", val="both"))
+            mark = ppr.find(w("rPr"))
+            if mark is None:
+                mark = sub("rPr")
+                ppr.append(mark)
+            self._ensure_cover_run_props(mark)
+            self._sort_props(ppr, self._PPR_ORDER)
+            for r in p.iter(w("r")):
+                rpr = r.find(w("rPr"))
+                if rpr is None:
+                    rpr = sub("rPr")
+                    r.insert(0, rpr)
+                self._ensure_cover_run_props(rpr)
+
+    def _normalize_cover_jishou(self, p) -> None:
+        # The template offsets this line with leading full-width spaces carrying
+        # letter-spacing; fold the same offset into a left indent (121.2 pt = 2424 twips).
+        leading = True
+        for run in p.iter(w("r")):
+            for node in run.findall(w("t")):
+                text = node.text or ""
+                if leading:
+                    stripped = text.lstrip(" \u3000")
+                    if stripped:
+                        leading = False
+                    node.text = stripped
+                    if node.text[:1].isspace() or node.text[-1:].isspace() or "\u3000" in node.text:
+                        node.set(f"{{{XML_NS}}}space", "preserve")
+        ppr = p.find(w("pPr"))
+        if ppr is not None:
+            indent = ppr.find(w("ind"))
+            if indent is not None:
+                indent.set(w("left"), "2424")
+                indent.set(w("leftChars"), "0")
+
+    def _set_cover_paragraph(self, p, text: str, *, font: str, size_pt: float, bold: bool, apply_style: bool) -> None:
+        template_rpr = None
+        for run in p.findall(w("r")):
+            rpr = run.find(w("rPr"))
+            if rpr is not None:
+                template_rpr = deepcopy(rpr)
+                break
+        if template_rpr is None:
+            ppr = p.find(w("pPr"))
+            if ppr is not None and ppr.find(w("rPr")) is not None:
+                template_rpr = deepcopy(ppr.find(w("rPr")))
+        if template_rpr is not None:
+            color = template_rpr.find(w("color"))
+            if color is not None:
+                template_rpr.remove(color)
+        for child in list(p):
+            if child.tag != w("pPr"):
+                p.remove(child)
+        if not text:
+            return
+        for index, line_text in enumerate(text.split("\n")):
+            if index:
+                br_run = sub("r")
+                br_run.append(sub("br"))
+                p.append(br_run)
+            if not line_text:
+                continue
+            if apply_style or template_rpr is None:
+                p.append(make_run(line_text, cjk=font, latin=font, size=size_pt, bold=bold))
+                continue
+            run = sub("r")
+            run.append(deepcopy(template_rpr))
+            node = sub("t")
+            if line_text[:1].isspace() or line_text[-1:].isspace() or "  " in line_text or "\u3000" in line_text:
+                node.set(f"{{{XML_NS}}}space", "preserve")
+            node.text = line_text
+            run.append(node)
+            p.append(run)
+
     def _build_cover(self) -> None:
         brand = self.s("cover.brand")
-        content_width_cm = self._content_width_twips() / 1440.0 * 2.54
-        cover_width_cm = max(3.0, min(13.55, content_width_cm))
-        logo_p = self.doc.add_paragraph()
-        logo_p.alignment = WD_ALIGN_PARAGRAPH.LEFT if brand.get("logo_align", "center") == "left" else WD_ALIGN_PARAGRAPH.CENTER
-        logo_run = logo_p.add_run()
-        logo_run.add_picture(str(self._asset), width=Cm(cover_width_cm))
-        logo_p.paragraph_format.space_before = 0
-        # Replace the generated paragraph properties with fixed, predictable spacing.
-        old = logo_p._p.pPr
-        if old is not None:
-            logo_p._p.remove(old)
-        logo_p._p.insert(
-            0,
-            make_pPr(align="left" if brand.get("logo_align", "center") == "left" else "center", line_rule="auto", line_twips=240, before_pt=23.0, after_pt=0.0, left_twips=int(brand.get("logo_left_indent_twips", 0))),
-        )
+        field_style = self.s("cover.fields_style")
+        custom = self._cover_template is not None
+        template_path = self._cover_template if custom else ROOT / brand.get("cover_template", "cover/cover_template.docx")
+        try:
+            cover_doc = Document(str(template_path))
+        except Exception as exc:
+            raise RuntimeError(f"cover template unreadable: {template_path}") from exc
+        rid_map: dict[str, str] = {}
+        for rel in cover_doc.part.rels.values():
+            if rel.reltype.endswith("/image"):
+                rid_map[rel.rId] = self._import_cover_image(rel)
+        cover_compat = cover_doc.settings.element.find(w("compat"))
+        if cover_compat is not None:
+            settings = self.doc.settings.element
+            existing = settings.find(w("compat"))
+            replacement = deepcopy(cover_compat)
+            if existing is not None:
+                existing.addprevious(replacement)
+                settings.remove(existing)
+            else:
+                settings.append(replacement)
+        if custom:
+            recognized = recognize_cover(cover_doc)
+            fields_map = recognized.get("fields") or {}
+            self._cover_page = recognized.get("page") or None
+            self.metrics["cover_custom"] = 1
+            self.metrics["cover_custom_name"] = self._cover_name or template_path.name
+        else:
+            fields_map = BUILTIN_COVER_FIELDS
 
-        heading_text = brand["heading"]
-        heading = make_paragraph(
-            [make_run(heading_text, cjk=brand["heading_font"], latin=brand["heading_font"], size=brand["heading_size_pt"], bold=brand["heading_bold"])],
-            ppr=make_pPr(align="center", line_pt=66.0, before_pt=float(brand.get("heading_before_pt", 62.0)), after_pt=float(brand.get("heading_after_pt", 36.0)), keep_next=True, mark_rpr=make_rpr(cjk=brand["heading_font"], latin=brand["heading_font"], size=brand["heading_size_pt"], bold=True)),
-        )
-        self._append(heading)
+        cover_table = None
+        copied_tables: list = []
+        copied_paragraphs: list = []
+        heading_p = issuer_p = None
+        for child in cover_blocks(cover_doc):
+            copied = deepcopy(child)
+            self._remap_cover_images(copied, rid_map)
+            self._isolate_cover_formatting(copied)
+            self._append(copied)
+            if copied.tag == w("tbl"):
+                copied_tables.append(copied)
+                if cover_table is None:
+                    cover_table = copied
+            elif copied.tag == w("p"):
+                copied_paragraphs.append(copied)
+                text = "".join(node.text or "" for node in copied.iter(w("t"))).strip()
+                if not custom:
+                    if heading_p is None and text == "本科生毕业论文":
+                        heading_p = copied
+                    elif issuer_p is None and text == "吉首大学教务处制":
+                        issuer_p = copied
+                if "JISHOU" in text and "UNIVERSITY" in text:
+                    self._normalize_cover_jishou(copied)
 
         meta = self.model.metadata
         title_raw = meta.get("title", "")
         main_cn, sub_cn = split_cn_title(title_raw) if title_raw else ("", None)
-        if main_cn:
-            line1 = main_cn
-            line2 = sub_cn or ""
-        else:
-            line1, line2 = "", sub_cn or ""
-        rows = [
-            ("题    目：", [line1, line2]),
-            ("作    者：", [meta.get("author", "")]),
-            ("学    号：", [meta.get("student_id", "")]),
-            ("所属学院：", [meta.get("college", "")]),
-            ("专业年级：", [meta.get("major_grade", "")]),
-            ("指导教师：", [meta.get("advisor", "")]),
-            ("完成时间：", [meta.get("date", "")]),
-        ]
-        self._append(self._make_cover_table(rows, meta))
-        issuer = brand["issuer"]
-        issuer_p = make_paragraph(
-            [make_run(issuer, cjk=brand["issuer_font"], latin=brand["issuer_font"], size=brand["issuer_size_pt"], bold=brand["issuer_bold"])],
-            ppr=make_pPr(align="center", line_pt=32.0, before_pt=float(brand.get("issuer_before_pt", 22.0)), after_pt=0.0, mark_rpr=make_rpr(cjk=brand["issuer_font"], latin=brand["issuer_font"], size=brand["issuer_size_pt"], bold=True)),
-        )
-        self._append(issuer_p)
-        self.metrics["cover_built"] = 1
-        self.metrics["cover_title_line1"] = line1
-        self.metrics["cover_title_line2"] = line2
+        font = field_style.get("font", "宋体")
+        size_pt = float(field_style.get("size_pt", 18.0))
+        label_bold = bool(field_style.get("labels_bold", True))
+        value_bold = bool(field_style.get("values_bold", False))
+        label_style_changed = font != "宋体" or size_pt != 18.0 or not label_bold
+        value_style_changed = font != "宋体" or size_pt != 18.0 or value_bold
 
-    def _cover_tc(self, text: str, width: int, *, bold: bool, border: str | None = None, span: int | None = None, align: str | None = None, indent_twips: int | None = None):
-        tc = sub("tc")
-        tcPr = sub("tcPr")
-        add(tcPr, "tcW", w=width, type="dxa")
-        if span:
-            add(tcPr, "gridSpan", val=span)
-        if border:
-            borders = add(tcPr, "tcBorders")
-            add(borders, border, val="single", sz="4", space="0", color="000000")
-        add(tcPr, "vAlign", val="bottom")
-        tc.append(tcPr)
-        style = self.s("cover.fields_style")
-        font = style.get("font", "宋体")
-        size_pt = float(style.get("size_pt", 18.0))
-        effective_bold = bool(style.get("labels_bold", True) if bold else style.get("values_bold", False))
-        if align is None:
-            align = style.get("label_align", "center") if bold else style.get("value_align", "center")
-        rpr = make_rpr(cjk=font, latin=font, size=size_pt, bold=effective_bold)
-        ppr = make_pPr(align=align, line_pt=28.0, before_pt=0.0, after_pt=0.0, mark_rpr=rpr, left_twips=indent_twips, right_twips=indent_twips if indent_twips is not None else 0)
-        p = make_paragraph([make_run(text, cjk=font, latin=font, size=size_pt, bold=effective_bold)] if text else [], ppr=ppr)
-        tc.append(p)
-        return tc
+        if not custom:
+            heading_font = brand.get("heading_font", "黑体")
+            heading_size = float(brand.get("heading_size_pt", 51.0))
+            heading_bold = bool(brand.get("heading_bold", True))
+            issuer_font = brand.get("issuer_font", "隶书")
+            issuer_size = float(brand.get("issuer_size_pt", 21.0))
+            issuer_bold = bool(brand.get("issuer_bold", True))
+            if heading_p is not None:
+                heading_text = normalize_space(brand.get("heading", "本科生毕业论文"))
+                heading_style_changed = heading_font != "黑体" or heading_size != 51.0 or not heading_bold
+                if heading_text != "本科生毕业论文" or heading_style_changed:
+                    self._set_cover_paragraph(
+                        heading_p,
+                        heading_text,
+                        font=heading_font,
+                        size_pt=heading_size,
+                        bold=heading_bold,
+                        apply_style=heading_style_changed,
+                    )
+            if issuer_p is not None:
+                issuer_text = normalize_space(brand.get("issuer", "吉首大学教务处制"))
+                issuer_style_changed = issuer_font != "隶书" or issuer_size != 21.0 or not issuer_bold
+                if issuer_text != "吉首大学教务处制" or issuer_style_changed:
+                    self._set_cover_paragraph(
+                        issuer_p,
+                        issuer_text,
+                        font=issuer_font,
+                        size_pt=issuer_size,
+                        bold=issuer_bold,
+                        apply_style=issuer_style_changed,
+                    )
 
-    def _make_cover_table(self, rows: list[tuple[str, list[str]]], meta: dict):
-        style = self.s("cover.fields_style")
-        widths = [int(value) for value in style.get("table_widths", [2103, 2606, 1800, 2013])]
-        tbl = sub("tbl")
-        tblPr = sub("tblPr")
-        add(tblPr, "tblW", w=sum(widths), type="dxa")
-        add(tblPr, "jc", val=style.get("table_align", "center"))
-        add(tblPr, "tblInd", w="0", type="dxa")
-        borders = add(tblPr, "tblBorders")
-        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
-            add(borders, side, val="none")
-        add(tblPr, "tblLayout", type="fixed")
-        margin = str(style.get("cell_margin_twips", 108))
-        mar = add(tblPr, "tblCellMar")
-        add(mar, "top", w="0", type="dxa")
-        add(mar, "left", w=margin, type="dxa")
-        add(mar, "bottom", w="0", type="dxa")
-        add(mar, "right", w=margin, type="dxa")
-        tbl.append(tblPr)
-        grid = add(tbl, "tblGrid")
-        for width in widths:
-            add(grid, "gridCol", w=width)
+        def cell_at(table_index: int, row_index: int, cell_index: int):
+            if table_index < 0 or table_index >= len(copied_tables):
+                return None
+            rows = copied_tables[table_index].findall(w("tr"))
+            if row_index < 0 or row_index >= len(rows):
+                return None
+            cells = rows[row_index].findall(w("tc"))
+            return cells[cell_index] if 0 <= cell_index < len(cells) else None
 
-        def add_row(label: str, values: list[str], special: bool = False, second: tuple[str, str] | None = None):
-            tr = add(tbl, "tr")
-            trPr = add(tr, "trPr")
-            add(trPr, "cantSplit")
-            add(trPr, "trHeight", val="737", hRule="atLeast")
-            if special and second is not None:
-                tr.append(self._cover_tc(label, widths[0], bold=True))
-                tr.append(self._cover_tc(values[0], widths[1], bold=False, border="bottom"))
-                tr.append(self._cover_tc(second[0], widths[2], bold=True, align="center", indent_twips=-105))
-                tr.append(self._cover_tc(second[1], widths[3], bold=False, border="bottom"))
+        def para_at(paragraph_index: int):
+            return copied_paragraphs[paragraph_index] if 0 <= paragraph_index < len(copied_paragraphs) else None
+
+        author = meta.get("author", "")
+        student_id = meta.get("student_id", "")
+        advisor = meta.get("advisor", "")
+        advisor_title = meta.get("advisor_title", "")
+        major_full = meta.get("major_grade", "")
+        major_value = major_full
+        grade_value = ""
+        if "grade" in fields_map:
+            grade_match = re.search(r"((?:19|20)\d{2}\s*级?)\s*$", major_full)
+            if grade_match:
+                major_value = major_full[: grade_match.start()].strip()
+                grade_value = grade_match.group(1).strip()
+        values = {
+            "title": main_cn,
+            "title_sub": sub_cn or "",
+            "author": author,
+            "student_id": student_id,
+            "college": meta.get("college", ""),
+            "major_grade": major_full,
+            "major": major_value,
+            "grade": grade_value,
+            "class": "",
+            "advisor": advisor,
+            "advisor_title": advisor_title,
+            "date": meta.get("date", ""),
+            "author_student_id": "  ".join(part for part in (author, student_id) if part),
+            "advisor_title_combined": "  ".join(part for part in (advisor, advisor_title) if part),
+        }
+        if "title_sub" not in fields_map and sub_cn:
+            values["title"] = f"{main_cn}\n{sub_cn}"
+        if not custom:
+            # 内置封面题目栏按要求留空，避免长题目换行撑开固定行高；题目仍显示在正文首页。
+            values["title"] = ""
+            values["title_sub"] = ""
+            self.metrics["cover_title_blank"] = 1
+
+        for key, location in fields_map.items():
+            if key not in values or not isinstance(location, dict):
+                continue
+            text = values[key] or ""
+            kind = location.get("kind")
+            target = None
+            if kind == "cell":
+                cell = cell_at(int(location.get("table", 0)), int(location.get("row", -1)), int(location.get("cell", -1)))
+                target = cell.find(w("p")) if cell is not None else None
+            elif kind == "para":
+                target = para_at(int(location.get("para", -1)))
+            if target is None:
+                continue
+            template = location.get("template")
+            if template is not None:
+                filled = re.sub(r"\$\{(\w+)\}", lambda match: str(values.get(match.group(1)) or ""), template)
             else:
-                tr.append(self._cover_tc(label, widths[0], bold=True))
-                tr.append(self._cover_tc(values[0] if values else "", sum(widths[1:]), bold=False, border="bottom", span=3))
+                filled = (location.get("prefix") or "") + text
+            self._set_cover_paragraph(
+                target,
+                filled,
+                font=font,
+                size_pt=size_pt,
+                bold=value_bold,
+                apply_style=False if custom else value_style_changed,
+            )
 
-        add_row(rows[0][0], [rows[0][1][0]] if rows[0][1] else [""])
-        # The second underlined title line shares the long-value column.
-        tr = add(tbl, "tr")
-        trPr = add(tr, "trPr")
-        add(trPr, "cantSplit")
-        add(trPr, "trHeight", val="737", hRule="atLeast")
-        tr.append(self._cover_tc("", widths[0], bold=True))
-        tr.append(self._cover_tc(rows[0][1][1] if len(rows[0][1]) > 1 else "", sum(widths[1:]), bold=False, border="bottom", span=3))
-        for label, values in rows[1:5]:
-            add_row(label, values)
-        add_row(rows[5][0], rows[5][1], special=True, second=("职  称：", meta.get("advisor_title", "")))
-        add_row(rows[6][0], rows[6][1])
-        return tbl
+        if not custom:
+            rows = cover_table.findall(w("tr")) if cover_table is not None else []
+            label_cells = [(row_index, 0) for row_index in range(len(rows))] + [(6, 2)]
+            if label_style_changed:
+                for row_index, cell_index in label_cells:
+                    cell = cell_at(0, row_index, cell_index)
+                    if cell is None:
+                        continue
+                    p = cell.find(w("p"))
+                    text = "".join(node.text or "" for node in p.iter(w("t"))) if p is not None else ""
+                    if p is not None:
+                        self._set_cover_paragraph(p, text, font=font, size_pt=size_pt, bold=label_bold, apply_style=True)
+            advisor_cell = cell_at(0, 6, 2)
+            if advisor_cell is not None:
+                label_p = advisor_cell.find(w("p"))
+                if label_p is not None:
+                    label_text = "".join(node.text or "" for node in label_p.iter(w("t")))
+                    if re.sub(r"[\s\u3000:：]+", "", label_text) == "职称":
+                        self._set_cover_paragraph(label_p, "职称：", font=font, size_pt=size_pt, bold=label_bold, apply_style=label_style_changed)
+                tcPr = advisor_cell.find(w("tcPr"))
+                if tcPr is not None and tcPr.find(w("noWrap")) is None:
+                    node = sub("noWrap")
+                    v_align = tcPr.find(w("vAlign"))
+                    if v_align is not None:
+                        tcPr.insert(list(tcPr).index(v_align), node)
+                    else:
+                        tcPr.append(node)
+
+        self.metrics["cover_built"] = 1
+        self.metrics["cover_title_line1"] = main_cn
+        self.metrics["cover_title_line2"] = sub_cn or ""
 
     # ---------- table of contents ----------
     def _build_toc(self) -> None:
@@ -306,16 +687,54 @@ class DocumentFormatter:
     def _rich_body_runs(self, text: str, *, cjk: str, size: float, latin: str = LATIN, bold: bool = False, citations: bool = True):
         runs = []
         count = 0
+
+        def plain_segment(segment: str) -> None:
+            if not segment:
+                return
+            if not self._crossrefs:
+                runs.append(make_run(segment, cjk=cjk, latin=latin, size=size, bold=bold))
+                return
+            start = 0
+            for match in _CROSSREF_RE.finditer(segment):
+                key = _normalize_ref_label((match.group("kind") or "") + (match.group("num") or ""))
+                target = self._crossrefs.get(key)
+                if target is None:
+                    continue
+                if match.start() > start:
+                    runs.append(make_run(segment[start:match.start()], cjk=cjk, latin=latin, size=size, bold=bold))
+                name, _bookmark_id, label = target
+                rpr = make_rpr(cjk=cjk, latin=latin, size=size, bold=bold)
+                runs.extend(make_field(f" REF {name} \\h ", label, rpr, dirty=True))
+                self.metrics["cross_references"] += 1
+                self._crossref_targets.add(key)
+                start = match.end()
+            if start < len(segment):
+                runs.append(make_run(segment[start:], cjk=cjk, latin=latin, size=size, bold=bold))
+
         pos = 0
         if citations:
             for m in self.citation_re.finditer(text):
                 if m.start() > pos:
-                    runs.append(make_run(text[pos:m.start()], cjk=cjk, latin=latin, size=size, bold=bold))
-                runs.append(make_run(m.group(0), cjk=cjk, latin=latin, size=size, superscript=True))
+                    plain_segment(text[pos:m.start()])
+                marker = m.group(0)
+                numbers, _ranges = split_citation_marker(marker)
+                targets = [(number, self._citation_targets.get(number)) for number in numbers]
+                if numbers and any(target is not None for _number, target in targets):
+                    for number, target in targets:
+                        if target is None:
+                            runs.append(make_run(f"[{number}]", cjk=cjk, latin=latin, size=size, superscript=True))
+                            continue
+                        name, _bookmark_id = target
+                        rpr = make_rpr(cjk=cjk, latin=latin, size=size, bold=bold, superscript=True)
+                        runs.extend(make_field(f" REF {name} \\n \\h ", f"[{number}]", rpr, dirty=True))
+                        self.metrics["citation_fields"] += 1
+                        self._citation_field_targets.add(number)
+                else:
+                    runs.append(make_run(marker, cjk=cjk, latin=latin, size=size, superscript=True))
                 count += 1
                 pos = m.end()
         if pos < len(text):
-            runs.append(make_run(text[pos:], cjk=cjk, latin=latin, size=size, bold=bold))
+            plain_segment(text[pos:])
         return runs, count
 
     def _build_front(self) -> None:
@@ -416,6 +835,10 @@ class DocumentFormatter:
             self.metrics["en_keywords"] = len(m.en_keywords)
             self.metrics["en_keywords_list"] = list(m.en_keywords)
 
+        # The template keeps one empty line between the abstract block and the body.
+        self._append(self._blank_paragraph())
+        self.metrics["front_body_blank"] = 1
+
     # ---------- body ----------
     def _build_heading(self, text: str, level: int, *, inline_body: str | None = None, bookmark: str | None = None, bookmark_id: int | None = None):
         s = self.s(f"body.h{level}")
@@ -482,7 +905,10 @@ class DocumentFormatter:
             tabs=[{"val": "center", "pos": str(int(round(content_width // 2)))}, {"val": "right", "pos": str(int(round(content_width)))}],
             mark_rpr=rpr,
         )
-        return make_paragraph(runs, ppr=ppr)
+        p = make_paragraph(runs, ppr=ppr)
+        if cap.get("bookmark") and runs:
+            _wrap_run_bookmark(p, runs[0], cap["bookmark"], int(cap.get("bookmark_id") or 5001))
+        return p
 
     def _normalize_table(self, tbl) -> None:
         content_width = int(round(self._content_width_twips()))
@@ -632,8 +1058,12 @@ class DocumentFormatter:
         if block.get("caption"):
             cap = block["caption"]
             cs = self.s("figures.caption")
-            text = f"{cap['label']}　　{cap['title']}" if cap.get("title") else cap["label"]
-            cp = make_paragraph([make_run(text, cjk=cs["font"], latin=cs["latin"], size=cs["size_pt"])], ppr=make_pPr(align="center", line_pt=20.0, before_pt=0.0, after_pt=0.0))
+            runs = [make_run(cap["label"], cjk=cs["font"], latin=cs["latin"], size=cs["size_pt"])]
+            if cap.get("title"):
+                runs.append(make_run("　　" + cap["title"], cjk=cs["font"], latin=cs["latin"], size=cs["size_pt"]))
+            cp = make_paragraph(runs, ppr=make_pPr(align="center", line_pt=20.0, before_pt=0.0, after_pt=0.0))
+            if cap.get("bookmark"):
+                _wrap_run_bookmark(cp, runs[0], cap["bookmark"], int(cap.get("bookmark_id") or 5001))
             elements.append(cp)
             self.metrics["figure_captions"] += 1
         self.metrics["figures"] += 1
@@ -667,9 +1097,56 @@ class DocumentFormatter:
         elif typ == "ref":
             s = self.s("back.refs_entries")
             rpr = make_rpr(cjk=s["font"], latin=s["latin"], size=s["size_pt"])
-            ppr = make_pPr(align="left", line_pt=s["line_pt"], before_pt=s["before_pt"], after_pt=s["after_pt"], first_line_chars=None, mark_rpr=rpr)
-            self._emit(make_paragraph([make_run(block["text"], cjk=s["font"], latin=s["latin"], size=s["size_pt"])], ppr=ppr))
+            text = re.sub(r"^\s*[\[［]\s*[0-9０-９]+\s*[\]］]\s*", "", block.get("text", ""))
+            ppr = make_pPr(
+                align="left",
+                line_pt=s["line_pt"],
+                before_pt=s["before_pt"],
+                after_pt=s["after_pt"],
+                first_line_chars=None,
+                left_twips=420,
+                hanging_twips=420,
+                num_id=self._ref_num_id,
+                mark_rpr=rpr,
+            )
+            name = block.get("citation_bookmark")
+            self._emit(
+                make_paragraph(
+                    [make_run(text, cjk=s["font"], latin=s["latin"], size=s["size_pt"])],
+                    ppr=ppr,
+                    bookmark_start=name,
+                    bookmark_end=bool(name),
+                    bookmark_id=block.get("citation_bookmark_id"),
+                )
+            )
             self.metrics["references"] += 1
+        elif typ == "appendix_heading":
+            s = self.s("body.h1")
+            size = s["size_pt"]
+            rpr = make_rpr(cjk=s["font"], size=size, bold=s.get("bold", False))
+            first_chars = float(s.get("first_line_indent_chars", 2))
+            ppr = make_pPr(
+                align=s.get("alignment", "left"),
+                line_pt=s.get("line_pt", 20.0),
+                before_pt=0.0,
+                after_pt=0.0,
+                first_line_chars=s["first_line_indent_chars"],
+                first_line_twips=int(round(first_chars * float(size) * 20)),
+                keep_next=True,
+                outline_level=0,
+                mark_rpr=rpr,
+            )
+            name = block.get("bookmark")
+            p = make_paragraph(
+                [make_run(block["text"], cjk=s["font"], size=size, bold=s.get("bold", False))],
+                ppr=ppr,
+                bookmark_start=name,
+                bookmark_end=bool(name),
+                bookmark_id=self.bookmark_ids.get(name),
+            )
+            self._pending_blank = True
+            self._emit(p)
+            self.metrics["appendix_heading"] = 1
 
     def _build_body(self) -> None:
         for block in self.model.body:
@@ -689,7 +1166,7 @@ class DocumentFormatter:
                 self._build_table_block(block)
             elif typ == "figure":
                 self._build_figure_block(block)
-            elif typ in ("ack", "ref_heading", "ref"):
+            elif typ in ("ack", "ref_heading", "ref", "appendix_heading"):
                 self._build_back(block)
             elif typ == "formula":
                 original = block["element"]
@@ -716,8 +1193,22 @@ class DocumentFormatter:
             _ = refs
             sectPr.append(sub("type", val="nextPage"))
             paper_width, paper_height = self._page_size_twips()
-            sectPr.append(sub("pgSz", w=paper_width, h=paper_height, orient="landscape" if paper_width > paper_height else "portrait"))
             top_twips, bottom_twips, left_twips, right_twips = self._page_margins_twips()
+            header_twips = int(dist["header_twips"])
+            footer_twips = int(dist["footer_twips"])
+            gutter_twips = int(mar["gutter_twips"])
+            if idx == 0 and self._cover_page:
+                page = self._cover_page
+                paper_width = int(page.get("width_twips", paper_width))
+                paper_height = int(page.get("height_twips", paper_height))
+                top_twips = float(page.get("top_twips", top_twips))
+                bottom_twips = float(page.get("bottom_twips", bottom_twips))
+                left_twips = float(page.get("left_twips", left_twips))
+                right_twips = float(page.get("right_twips", right_twips))
+                header_twips = int(page.get("header_twips", header_twips))
+                footer_twips = int(page.get("footer_twips", footer_twips))
+                gutter_twips = int(page.get("gutter_twips", gutter_twips))
+            sectPr.append(sub("pgSz", w=paper_width, h=paper_height, orient="landscape" if paper_width > paper_height else "portrait"))
             sectPr.append(
                 sub(
                     "pgMar",
@@ -725,9 +1216,9 @@ class DocumentFormatter:
                     right=int(round(right_twips)),
                     bottom=int(round(bottom_twips)),
                     left=int(round(left_twips)),
-                    header=dist["header_twips"],
-                    footer=dist["footer_twips"],
-                    gutter=mar["gutter_twips"],
+                    header=header_twips,
+                    footer=footer_twips,
+                    gutter=gutter_twips,
                 )
             )
             if idx == 1:
@@ -779,9 +1270,14 @@ class DocumentFormatter:
         m["missing_fields"] = [k for k in ("title", "author", "student_id", "college", "major_grade", "advisor", "advisor_title", "date") if not (self.model.metadata.get(k) or "").strip()]
         m["source_flags"] = dict(self.model.source_flags)
         m["warnings"] = list(build_warnings) + list(self.model.warnings)
+        m["cross_reference_targets"] = len(self._crossref_targets)
+        m["citation_targets"] = len(self._citation_field_targets)
 
     def build(self) -> BuildResult:
         self._collect_toc()
+        self._collect_crossrefs()
+        self._collect_citation_targets()
+        self._ensure_reference_numbering()
         original_sentinel = self.doc.element.body.sectPr
         for child in list(self.doc.element.body):
             if child is not original_sentinel:

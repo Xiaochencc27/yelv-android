@@ -560,7 +560,7 @@ def _make_report(template: dict, source_filename: str, title: str, experiment_na
         {"level": "review", "title": f"补充空白栏目：{label}", "detail": "源稿中没有识别到与这个栏目对应的内容，成稿保留了模板栏目标题。", "action": "打开成稿，在该栏目后补充内容；如不需要该栏目，可在 Word 中删除。"}
         for label in blank
     ]
-    manual.append({"level": "info", "title": "版式模板第一版输出 DOCX", "detail": "第一版只保留版式并输出 DOCX；PDF 输出暂不支持版式模板。", "action": "请在 Word 或 WPS 中打开成稿后另存为 PDF。"})
+    manual.append({"level": "info", "title": "版式模板第一版输出 DOCX", "detail": "第一版只保留版式并输出 DOCX，复杂文本框与图片可能有损失。", "action": "请打开成稿核对表格、合并单元格与栏目内容。"})
     for note in source_notes or []:
         manual.append({"level": "info", "title": "旧版 .doc 源稿转换提示", "detail": note, "action": "请在 Word 或 WPS 中核对源稿转换后的栏目内容；如需精确对照，可先用 WPS 将源稿另存为 .docx。"})
     if source_stats.get("figures") or source_stats.get("charts"):

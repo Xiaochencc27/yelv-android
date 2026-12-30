@@ -12,7 +12,6 @@ def start(resource_root: str, runtime_dir: str) -> int:
     os.environ["YELV_RESOURCE_ROOT"] = str(Path(resource_root).resolve())
     os.environ["THESIS_RUNTIME"] = str(Path(runtime_dir).resolve())
     os.environ["THESIS_DISABLE_WORD"] = "1"
-    os.environ["YELV_PDF_DOWNLOAD"] = "1"
 
     from werkzeug.serving import make_server
 

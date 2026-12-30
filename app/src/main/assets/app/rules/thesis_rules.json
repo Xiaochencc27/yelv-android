@@ -193,7 +193,8 @@
         "heading_before_pt": 68.0,
         "heading_after_pt": 66.0,
         "issuer_before_pt": 10.0,
-        "logo_left_indent_twips": -288
+        "logo_left_indent_twips": -288,
+        "cover_template": "cover/cover_template.docx"
       },
       "provenance": "用户提供的封面模板第 1 页版式及原始段落、封面表格。"
     },
@@ -630,20 +631,52 @@
       "provenance": "批注“一级标题与一级标题之间空一行”及示例在“二、”前留出的空行；第一个一级标题之前无此空行。"
     },
     {
+      "id": "body.cross_references",
+      "category": "body",
+      "title": "图表交叉引用",
+      "automation": "automatic",
+      "statement": "正文中引用的“表1”“图1”等图表编号应改为 Word 交叉引用域，指向对应题注书签；题注编号变化时，正文编号可随域更新同步，避免手写编号与题注不一致。",
+      "spec": {
+        "enabled": true,
+        "targets": [
+          "table",
+          "figure"
+        ],
+        "field_switch": "\\h",
+        "bookmark_prefix": "_YlRef"
+      },
+      "provenance": "论文排版通用规范：图表在正文中按题注编号引用，应使用交叉引用而非手写数字。"
+    },
+    {
       "id": "body.citations",
       "category": "body",
       "title": "正文引用标注设为上标",
       "automation": "automatic",
-      "statement": "正文中表示文献出处的方括号序号（如 [1]、[2,3]、[4-6]）设为上标；序号按正文首次引用顺序自动编号，从 [1] 开始，同一文献重复引用沿用首次编号，不新增、不改变编号；其他文字不作上标处理。",
+      "statement": "正文中表示文献出处的方括号序号（如 [1]、[1-3]）设为上标，并替换为 Word 交叉引用域（引用类型“编号项”、引用内容“段落编号”，域代码 REF … \\n \\h），指向文末参考文献的自动编号项；出处序号按正文首次引用顺序自动编号，从 [1] 开始，同一文献重复引用沿用首次编号，不新增、不改变编号；多篇文献同时引用时生成相邻的交叉引用域（如 [1][2]）；其他文字不作上标处理。",
       "spec": {
         "pattern": "\\[\\d+(?:\\s*[,，\\-–—]\\s*\\d+)*\\]",
         "vert_align": "superscript",
         "color": "000000",
         "numbering": "first_citation_order",
         "start": 1,
-        "reuse_duplicate_number": true
+        "reuse_duplicate_number": true,
+        "reference_numbering": {
+          "enabled": true,
+          "format": "[%1]",
+          "num_fmt": "decimal",
+          "start": 1,
+          "word_numbering": true
+        },
+        "cross_reference": {
+          "enabled": true,
+          "field": "REF",
+          "switches": "\\n \\h",
+          "reference_type": "编号项",
+          "reference_content": "段落编号",
+          "bookmark_prefix": "_YlCite"
+        }
       },
-      "provenance": "批注“正文中按引用顺序在注释和参考文献出处的文字右角上用[]标明”；原始示例引用 [1] 为 vertAlign=superscript。"
+      "provenance": "批注“正文中按引用顺序在注释和参考文献出处的文字右角上用[]标明”；原始示例引用 [1] 为 vertAlign=superscript；参考文献采用 Word 编号功能自动编号（[1]、[2]…），正文引用使用 REF 交叉引用域指向编号项，便于增删文献后更新。"
     },
     {
       "id": "tables.three_line",
@@ -841,7 +874,7 @@
       "category": "back",
       "title": "参考文献条目",
       "automation": "automatic",
-      "statement": "每条参考文献用五号（10.5 pt）宋体，英文、数字、网址用 Times New Roman，固定行距 20 磅，段前段后 0，黑色；条目按正文首次引用顺序排列并编号，与正文引用一一对应，未引用条目保留在末尾并提示核对，不首行缩进、不加项目符号。",
+      "statement": "每条参考文献用五号（10.5 pt）宋体，英文、数字、网址用 Times New Roman，固定行距 20 磅，段前段后 0，黑色；条目按正文首次引用顺序排列，并使用 Word 编号功能自动编号（[1]、[2]…），与正文引用一一对应，未引用条目保留在末尾并提示核对，不首行缩进、不加项目符号。",
       "spec": {
         "font": "宋体",
         "latin": "Times New Roman",
@@ -851,7 +884,14 @@
         "after_pt": 0.0,
         "first_line_indent_chars": 0,
         "preserve_order": false,
-        "order": "first_citation_order"
+        "order": "first_citation_order",
+        "numbering": {
+          "enabled": true,
+          "format": "[%1]",
+          "num_fmt": "decimal",
+          "start": 1,
+          "word_numbering": true
+        }
       },
       "provenance": "批注“书籍、报纸、期刊、网络、学位论文引用格式，用5号宋体字，下同”；原始示例条目行距精确20磅、字号默认五号。"
     },
@@ -860,7 +900,7 @@
       "category": "back",
       "title": "参考文献按首次引用顺序编号与排序",
       "automation": "automatic",
-      "statement": "正文文献引用按首次出现顺序自动编号：首篇为[1]，之后依次为[2]、[3]……，从[1]开始，不使用[0]；同一文献重复引用沿用首次编号，不新增、不改变编号。文末参考文献表按正文首次引用顺序重排，编号与正文引用一一对应；未在正文引用的条目保留在末尾并提示人工核对。排版后校验首次引用顺序、重复引用一致性及文献表顺序与编号对应关系。",
+      "statement": "正文文献引用按首次出现顺序自动编号：首篇为 [1]，之后依次为 [2]、[3]……，从 [1] 开始，不使用 [0]；同一文献重复引用沿用首次编号，不新增、不改变编号。文末参考文献表按正文首次引用顺序重排，并使用 Word 编号功能自动编号（[1]、[2]…）；正文引用为指向文献编号项的 Word 交叉引用域，增删文献后列表编号自动更新，按 Ctrl+A 后按 F9 更新域，正文引用编号随之刷新。未在正文引用的条目保留在末尾并提示人工核对。排版后校验首次引用顺序、重复引用一致性及文献表顺序与编号对应关系。",
       "spec": {
         "start": 1,
         "order": "first_citation",
@@ -873,7 +913,7 @@
           "reference_number_match"
         ]
       },
-      "provenance": "用户新增的参考文献编号与文末排序规则。"
+      "provenance": "用户新增的参考文献编号与文末排序规则；编号采用 Word 编号功能（编号格式 [%1]），正文引用采用“引用→交叉引用→编号项→段落编号”生成的 REF 域，更新域后与文献表同步。"
     },
     {
       "id": "back.refs_manual",

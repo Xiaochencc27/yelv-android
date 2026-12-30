@@ -984,7 +984,9 @@ def _infer_references(builder: _DraftBuilder, paragraphs: list, heading_levels: 
     for index in range(ref_heading_index + 1, len(paragraphs)):
         paragraph = paragraphs[index]
         text = (paragraph.text or "").strip()
-        if not REF_ENTRY_RE.match(text):
+        ppr = paragraph._p.pPr
+        numbered = ppr is not None and ppr.numPr is not None
+        if not REF_ENTRY_RE.match(text) and not numbered:
             continue
         entries += 1
         for run_text, cjk, latin, size, _bold in _run_samples(paragraph):

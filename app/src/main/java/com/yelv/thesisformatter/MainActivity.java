@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "YeLv";
     private static final int REQUEST_FILE = 1001;
     private static final int REQUEST_STORAGE = 1002;
-    private static final int ASSETS_VERSION = 37;
+    private static final int ASSETS_VERSION = 43;
     private static final String DOWNLOAD_SUBDIR = "页律论文排版";
 
     private static volatile int serverPort = 0;
@@ -388,7 +388,7 @@ public class MainActivity extends Activity {
         boolean local = "127.0.0.1".equals(host) || "localhost".equals(host);
         if (local) {
             String path = uri.getPath() == null ? "" : uri.getPath();
-            if (path.startsWith("/api/download/") || path.startsWith("/api/samples/") || path.startsWith("/api/pdf/") || path.startsWith("/api/custom/export/")) {
+            if (path.startsWith("/api/download/") || path.startsWith("/api/samples/") || path.startsWith("/api/custom/export/")) {
                 startDownload(url);
                 return true;
             }
@@ -429,7 +429,7 @@ public class MainActivity extends Activity {
     }
 
     private void downloadFile(final String url) {
-        Toast.makeText(this, url.contains("/api/pdf/") ? "正在生成 PDF…" : "开始下载…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "开始下载…", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -546,7 +546,6 @@ public class MainActivity extends Activity {
             return semi > 0 ? lower.substring(0, semi).trim() : lower.trim();
         }
         String lower = name.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".pdf")) return "application/pdf";
         if (lower.endsWith(".json")) return "application/json";
         if (lower.endsWith(".doc")) return "application/msword";
         return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -572,14 +571,10 @@ public class MainActivity extends Activity {
             }
         }
         if (name == null || name.isEmpty()) {
-            if (url != null && url.contains("/api/samples/preview")) {
-                return "示例论文_成稿预览.pdf";
-            }
             String guessed = URLUtil.guessFileName(url, null, mime);
             String ext = ".docx";
             String lower = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
-            if (lower.contains("pdf")) ext = ".pdf";
-            else if (lower.contains("json")) ext = ".json";
+            if (lower.contains("json")) ext = ".json";
             else if (lower.contains("msword")) ext = ".doc";
             name = (guessed == null || guessed.isEmpty() ? "页律成稿" : guessed);
             if (!name.contains(".")) {
@@ -594,7 +589,10 @@ public class MainActivity extends Activity {
     }
 
     private void notifyDownloadFinished(final String url, final boolean success) {
-        if (webView == null || url == null || !url.contains("/api/custom/export/")) return;
+        if (webView == null || url == null
+                || !(url.contains("/api/custom/export/") || url.contains("/api/download/"))) {
+            return;
+        }
         String script = "window.yelvDownloadFinished && window.yelvDownloadFinished("
                 + JSONObject.quote(url) + ", " + (success ? "true" : "false") + ")";
         webView.evaluateJavascript(script, null);

@@ -3,9 +3,9 @@
   "engine": {
     "name": "页律论文排版引擎",
     "version": "1.0.0",
-    "duration_ms": 234
+    "duration_ms": 249
   },
-  "generated_at": "2026-12-26T01:52:27+08:00",
+  "generated_at": "2026-12-30T15:12:00+08:00",
   "source": {
     "filename": "示例论文_未排版原稿.docx",
     "format": "docx",
@@ -14,8 +14,8 @@
   },
   "output": {
     "filename": "示例论文_一键排版成稿.docx",
-    "size_bytes": 374655,
-    "sha256": "4a42ef9f445af638727f4afc1ed752c5e0c92a0dbad9954d857c0662894d3ecd",
+    "size_bytes": 294554,
+    "sha256": "fd3602c55fa938f7993a170cdf2a88fb3ab60a1eca7f420988ac37003e452e46",
     "download_name": "示例论文_一键排版成稿.docx"
   },
   "ruleset": {
@@ -23,9 +23,9 @@
     "title": "吉首大学商学院本科生毕业论文格式规范",
     "version": "2026.12",
     "sha256": "82f14f457156523073b4b76e00f2bddfea2150773148b5e273bf1a837450fc20",
-    "total_rules": 61,
-    "automatable_rules": 56,
-    "applied_count": 55
+    "total_rules": 62,
+    "automatable_rules": 57,
+    "applied_count": 56
   },
   "rule_profile": {
     "id": null,
@@ -61,6 +61,8 @@
       "figures": 1,
       "references": 12,
       "citations": 14,
+      "citation_fields": 14,
+      "cross_references": 3,
       "toc_entries": 34,
       "cn_abstract_chars": 295,
       "cn_keywords": 4,
@@ -114,7 +116,7 @@
       "id": "cover.brand",
       "category": "cover",
       "title": "商学院模板封面版式",
-      "detail": "已按封面模板重建独立封面：校徽与校名题字、“本科生毕业论文”、信息填写栏及页底“吉首大学教务处制”。",
+      "detail": "已按封面模板重建独立封面：校徽与校名题字、“本科生毕业论文”、信息填写栏及页底“吉首大学教务处制”；封面题目栏按要求留空，题目显示在正文首页。",
       "automation": "automatic"
     },
     {
@@ -310,7 +312,14 @@
       "id": "body.citations",
       "category": "body",
       "title": "正文引用标注设为上标",
-      "detail": "已将正文中 14 处方括号文献序号设为上标，并按正文首次引用顺序自动编号：共 12 篇被引文献；同一文献重复引用沿用首次编号。",
+      "detail": "已将正文中 14 处方括号文献序号设为上标并替换为 Word 交叉引用域（引用类型“编号项”、引用内容“段落编号”，共 14 个 REF 域），指向 12 条参考文献的自动编号；序号按正文首次引用顺序排列，同一文献重复引用沿用首次编号。",
+      "automation": "automatic"
+    },
+    {
+      "id": "body.cross_references",
+      "category": "body",
+      "title": "图表交叉引用",
+      "detail": "已将正文中 3 处表/图引用改为 Word 交叉引用域（REF），指向 2 个图表题注书签；更新域后编号会随题注同步。",
       "automation": "automatic"
     },
     {
@@ -401,14 +410,14 @@
       "id": "back.refs_entries",
       "category": "back",
       "title": "参考文献条目",
-      "detail": "12 条参考文献已按正文首次引用顺序重排并统一编号：10.5 磅 宋体 / Times New Roman、固定行距 20 磅、黑色、无首行缩进。",
+      "detail": "12 条参考文献已按正文首次引用顺序重排并使用 Word 自动编号（[1]、[2]…）：10.5 磅 宋体 / Times New Roman、固定行距 20 磅、黑色、不首行缩进。",
       "automation": "automatic"
     },
     {
       "id": "back.refs_first_citation_order",
       "category": "back",
       "title": "参考文献按首次引用顺序编号与排序",
-      "detail": "已按正文首次引用顺序重排文献表并统一编号：从 [1] 开始，共 12 篇被引文献；同一文献重复引用沿用首次编号；未引用条目保留在文献表末尾并提示核对。",
+      "detail": "已按正文首次引用顺序重排文献表并使用 Word 编号功能自动编号：从 [1] 开始，共 12 篇被引文献；正文引用为指向编号项的交叉引用域，增删文献后列表编号自动更新，按 Ctrl+A 后 F9 更新域即可刷新正文引用；同一文献重复引用沿用首次编号；未引用条目保留在文献表末尾并提示核对。",
       "automation": "automatic"
     },
     {
@@ -498,7 +507,7 @@
     {
       "id": "references.accuracy",
       "title": "核对参考文献著录内容与真伪",
-      "detail": "已统一条目版式并按正文首次引用顺序重排、编号 12 条；识别到类型标志：[M]×2、[J]×5、[D]×2、[N]×1、[R]×1、[EB/OL]×1。程序不改写作者、出版社、年卷期、页码或网址。",
+      "detail": "已统一条目版式并按正文首次引用顺序重排，使用 Word 自动编号 12 条（正文引用为交叉引用域）；识别到类型标志：[M]×2、[J]×5、[D]×2、[N]×1、[R]×1、[EB/OL]×1。程序不改写作者、出版社、年卷期、页码或网址。",
       "action": "逐条核对文献真实存在且可溯源；按模板检查 [M]/[J]/[N]/[D]/[EB/OL] 等类型标志、出版信息、起止页码与网址；所引作者只列前三名，超过三名在第三作者后写“，等”。",
       "level": "review",
       "category": "back"
@@ -506,8 +515,8 @@
     {
       "id": "citations.correspondence",
       "title": "核对正文引用、观点与文献的对应关系",
-      "detail": "已将正文 14 处引用设为上标并按首次引用顺序编号；顺序审计通过：首次引用顺序 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]，文献表编号与之一一对应，重复引用沿用首次编号。 上标格式不能证明引文真实支持相应论述。",
-      "action": "按正文引用顺序核对每条文献是否确实支撑该处观点、作者年份与文献表是否一致；如顺序或编号有误，请修正原稿后重新排版。",
+      "detail": "已将正文 14 处引用设为上标并替换为交叉引用域，按首次引用顺序编号；顺序审计通过：首次引用顺序 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]，文献表编号与之一一对应，重复引用沿用首次编号。 上标格式不能证明引文真实支持相应论述。",
+      "action": "按正文引用顺序核对每条文献是否确实支撑该处观点、作者年份与文献表是否一致；如顺序或编号有误，请修正原稿后重新排版；在 Word 中增删文献后，列表编号自动更新，按 Ctrl+A、F9 更新域可刷新正文引用。",
       "level": "review",
       "category": "back"
     },
@@ -687,7 +696,7 @@
       {
         "title": "（三）研究内容与方法",
         "level": 2,
-        "page": "4",
+        "page": "5",
         "resolved": true,
         "bookmark": "_YlToc006"
       },
@@ -764,7 +773,7 @@
       {
         "title": "（二）全渠道履约与交易效率",
         "level": 2,
-        "page": "8",
+        "page": "9",
         "resolved": true,
         "bookmark": "_YlToc017"
       },
@@ -813,14 +822,14 @@
       {
         "title": "六、提升运营效率的对策建议",
         "level": 1,
-        "page": "11",
+        "page": "12",
         "resolved": true,
         "bookmark": "_YlToc024"
       },
       {
         "title": "（一）夯实数据治理基础",
         "level": 2,
-        "page": "11",
+        "page": "12",
         "resolved": true,
         "bookmark": "_YlToc025"
       },
@@ -869,7 +878,7 @@
       {
         "title": "（二）研究不足与展望",
         "level": 2,
-        "page": "13",
+        "page": "14",
         "resolved": true,
         "bookmark": "_YlToc032"
       },

@@ -133,21 +133,19 @@ async function cleanupAuditTemplates() {
     await page.waitForSelector("#resultPanel:not(.is-hidden)", { timeout: 120000 });
     await page.waitForTimeout(450);
     const result = await page.evaluate(() => {
+      const actions = document.querySelector("#downloadActions").getBoundingClientRect();
       const docx = document.querySelector("#downloadLink").getBoundingClientRect();
-      const pdf = document.querySelector("#pdfDownloadLink").getBoundingClientRect();
-      const labels = ["#downloadLink span", "#pdfDownloadLink span"].map((selector) => {
-        const element = document.querySelector(selector);
-        return element.scrollWidth <= element.clientWidth + 1;
-      });
+      const label = document.querySelector("#downloadLink span");
       const links = [...document.querySelectorAll(".result-links a, .result-links button")].map((element) => Math.round(element.getBoundingClientRect().height));
-      return { sameRow: Math.abs(docx.y - pdf.y) < 1, labels, links, scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
+      return { fullWidth: Math.abs(docx.width - actions.width) < 2, label: label.scrollWidth <= label.clientWidth + 1, links, hasPdf: Boolean(document.querySelector("#pdfDownloadLink")), scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
     });
-    assert(result.sameRow, `width ${width}: download buttons are not in one row`);
-    assert(result.labels.every(Boolean), `width ${width}: a download label is clipped`);
+    assert(result.fullWidth, `width ${width}: download button does not fill the row`);
+    assert(result.label, `width ${width}: a download label is clipped`);
+    assert(!result.hasPdf, `width ${width}: the PDF download button should be gone`);
     assert(result.links.every((height) => height === 44), `width ${width}: result link height ${result.links}`);
     assert(result.scrollWidth === width && result.innerWidth === width, `width ${width}: result page overflows`);
     assert(errors.length === 0, `width ${width}: page errors ${errors.join("; ")}`);
-    console.log(`PASS  width ${width}: long-name layout, custom font picker, result buttons one row, labels intact, links 44px, no overflow`);
+    console.log(`PASS  width ${width}: long-name layout, custom font picker, single full-width download button, links 44px, no overflow`);
     await context.close();
   }
 
@@ -159,7 +157,7 @@ async function cleanupAuditTemplates() {
     await page.goto(new URL("/rules", base).href, { waitUntil: "networkidle" });
     await page.waitForTimeout(250);
     const totals = await page.evaluate(() => ({ total: document.querySelector("#rbTotal").innerText, auto: document.querySelector("#rbAuto").innerText, cats: document.querySelectorAll(".rb-cat").length }));
-    assert(ruleset.total === 61 && ruleset.categories.length === 11 && totals.cats === 11 && totals.total === "61" && totals.auto === "56", `rules page counts mismatch: ${JSON.stringify({ rulesetTotal: ruleset.total, cats: ruleset.categories.length, ...totals })}`);
+    assert(ruleset.total === 62 && ruleset.categories.length === 11 && totals.cats === 11 && totals.total === "62" && totals.auto === "57", `rules page counts mismatch: ${JSON.stringify({ rulesetTotal: ruleset.total, cats: ruleset.categories.length, ...totals })}`);
     const tapHighlight = await page.evaluate(() => getComputedStyle(document.querySelector(".rb-cat")).webkitTapHighlightColor);
     assert(["rgba(0, 0, 0, 0)", "transparent"].includes(tapHighlight), `rules page blue tap highlight still active: ${tapHighlight}`);
     await page.locator(".rb-cat").nth(7).click();
@@ -185,8 +183,8 @@ async function cleanupAuditTemplates() {
       seen.push(...await page.evaluate(() => [...document.querySelectorAll("#rbRules details")].map((item) => ({ title: item.querySelector(".rb-rule-title").textContent.trim(), statement: item.querySelector("p").textContent.trim() }))));
     }
     const missing = ruleset.rules.filter((rule) => !seen.some((item) => item.title === rule.title.trim() && item.statement === rule.statement.trim()));
-    assert(seen.length === 61 && missing.length === 0, `rules page coverage ${seen.length}/61, missing ${missing.length}`);
-    console.log("PASS  /rules shows 61 rules / 56 automatic / 11 categories and contains all rule texts");
+    assert(seen.length === 62 && missing.length === 0, `rules page coverage ${seen.length}/62, missing ${missing.length}`);
+    console.log("PASS  /rules shows 62 rules / 57 automatic / 11 categories and contains all rule texts");
     await context.close();
   }
 

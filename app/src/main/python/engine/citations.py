@@ -122,7 +122,8 @@ def renumber_citations_and_references(model, citation_pattern: str) -> dict:
 
     for new_label, entry in ordered:
         content = entry["content"].strip()
-        entry["block"]["text"] = f"[{new_label}] {content}".rstrip()
+        entry["block"]["text"] = content
+        entry["block"]["ref_number"] = new_label
 
     ref_positions = [i for i, block in enumerate(model.body) if block.get("type") == "ref"]
     ordered_blocks = [entry["block"] for _label, entry in ordered]

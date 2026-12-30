@@ -13,7 +13,6 @@ from .paths import user_data_dir
 
 APP_DISPLAY_NAME = "页律 · 论文一键排版"
 APP_INTERNAL_NAME = "YeLvThesisFormatter"
-ALLOWED_EXPORT_FORMATS = ("docx", "pdf")
 log = logging.getLogger(__name__)
 
 
@@ -104,8 +103,7 @@ class DesktopSettings:
         except Exception as exc:
             log.warning("读取配置失败，将使用默认设置：%s", exc)
             raw = {}
-        fmt = raw.get("export_format", "docx")
-        self._export_format = fmt if fmt in ALLOWED_EXPORT_FORMATS else "docx"
+        self._export_format = "docx"
         stored_dir = raw.get("export_dir")
         chosen: Path | None = None
         if stored_dir:
@@ -153,13 +151,13 @@ class DesktopSettings:
         return str(resolved)
 
     def set_export_format(self, fmt: str) -> str:
-        if fmt not in ALLOWED_EXPORT_FORMATS:
-            raise ValueError("导出格式仅支持 docx 或 pdf。")
+        fmt = str(fmt or "").lower()
+        if fmt != "docx":
+            raise ValueError("当前仅支持导出 DOCX 成稿。")
         with self._lock:
-            self._export_format = fmt
+            self._export_format = "docx"
             self._write()
-        log.info("默认导出格式已更新：%s", fmt)
-        return fmt
+        return "docx"
 
     def info(self) -> dict:
         snap = self.snapshot()

@@ -150,55 +150,6 @@ def read_pageref_results(path: Path) -> dict[str, str]:
     return result
 
 
-def export_pdf_with_word(docx_path: Path, pdf_path: Path, timeout: float = 55.0) -> dict:
-    """Export an already generated .docx to PDF using an isolated Word instance."""
-    if not word_available():
-        return {"ok": False, "engine": None, "reason": "未检测到可用的 Microsoft Word，无法将成稿转换为 PDF。"}
-    if not _WORD_LOCK.acquire(timeout=timeout):
-        return {"ok": False, "engine": None, "reason": "Word 排版队列繁忙，请稍后重试。"}
-    word = None
-    doc = None
-    pythoncom = None
-    started = time.time()
-    try:
-        import pythoncom as _pythoncom
-        import win32com.client
-
-        pythoncom = _pythoncom
-        pythoncom.CoInitialize()
-        word = win32com.client.DispatchEx("Word.Application")
-        word.Visible = False
-        word.DisplayAlerts = 0
-        word.AutomationSecurity = 3
-        doc = word.Documents.Open(str(docx_path), ConfirmConversions=False, ReadOnly=True, AddToRecentFiles=False, NoEncodingDialog=True, Visible=False)
-        doc.ExportAsFixedFormat(str(pdf_path), 17)
-        elapsed = round(time.time() - started, 2)
-        log.info("Word PDF 导出成功：%s（%.2fs）", pdf_path.name, elapsed)
-        return {"ok": True, "engine": "Microsoft Word", "seconds": elapsed}
-    except Exception as exc:
-        log.exception("Word PDF 导出失败")
-        return {"ok": False, "engine": "Microsoft Word", "reason": f"PDF 导出失败：{type(exc).__name__}: {exc}"[:240]}
-    finally:
-        try:
-            if doc is not None:
-                doc.Close(SaveChanges=0)
-        except Exception:
-            pass
-        try:
-            if word is not None:
-                word.Quit(SaveChanges=0)
-        except Exception:
-            pass
-        try:
-            del doc
-            del word
-            if pythoncom is not None:
-                pythoncom.CoUninitialize()
-        except Exception:
-            pass
-        _WORD_LOCK.release()
-
-
 def convert_legacy_doc_with_word(doc_path: Path, docx_path: Path, timeout: float = 55.0) -> dict:
     """Convert a user-supplied legacy .doc into .docx through Word, leaving the original untouched."""
     if not word_available():

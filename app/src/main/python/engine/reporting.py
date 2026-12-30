@@ -37,7 +37,7 @@ def text_statistics(model: ThesisModel, metrics: dict) -> dict:
     add(model.affiliation)
     for block in model.body:
         typ = block["type"]
-        if typ in ("h1", "h2", "h3", "ack", "ref", "body"):
+        if typ in ("h1", "h2", "h3", "ack", "ref", "body", "appendix_heading"):
             add(block.get("text"))
             add(block.get("inline_body"))
         elif typ == "formula":
@@ -90,9 +90,12 @@ def citation_audit(model: ThesisModel, citation_pattern: str, metrics: dict) -> 
     for block in model.body:
         if block["type"] != "ref":
             continue
-        m = re.match(r"^\s*\[(\d+)\]", block.get("text", ""))
-        if m:
-            ref_numbers.append(int(m.group(1)))
+        number = block.get("ref_number")
+        if number is None:
+            m = re.match(r"^\s*\[(\d+)\]", block.get("text", ""))
+            number = int(m.group(1)) if m else None
+        if number is not None:
+            ref_numbers.append(int(number))
         else:
             malformed_refs.append(block.get("text", "")[:30])
     first_use = list(dict.fromkeys(seq))
@@ -186,8 +189,12 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
     apply("typography.default_fonts", "中文字体按角色统一为宋体 / 黑体；西文与阿拉伯数字用 Times New Roman；全文字色为黑色。")
     brand = rd["cover.brand"]["spec"]
     cover_style = rd["cover.fields_style"]["spec"]
-    apply("cover.brand", f"已按封面模板重建独立封面：校徽与校名题字、“{brand.get('heading', '本科生毕业论文')}”、信息填写栏及页底“{brand.get('issuer', '吉首大学教务处制')}”。")
-    apply("cover.fields_style", f"封面栏目{cover_style.get('font', '宋体')} {cover_style.get('size_pt', 18):g} 磅{'加粗' if cover_style.get('labels_bold', True) else '常规'}，填写值{cover_style.get('font', '宋体')} {cover_style.get('size_pt', 18):g} 磅{'加粗' if cover_style.get('values_bold', False) else '常规'}，下划线填写栏统一。")
+    if m.get("cover_custom"):
+        apply("cover.brand", f"已使用自定义封面模板“{m.get('cover_custom_name') or '自定义封面'}”，保留模板原有版式、校徽与标题文字。")
+        apply("cover.fields_style", "封面信息栏按自定义模板原有的字体、字号与下划线样式填写，只替换识别到的栏目内容。")
+    else:
+        apply("cover.brand", f"已按封面模板重建独立封面：校徽与校名题字、“{brand.get('heading', '本科生毕业论文')}”、信息填写栏及页底“{brand.get('issuer', '吉首大学教务处制')}”；封面题目栏按要求留空，题目显示在正文首页。")
+        apply("cover.fields_style", f"封面栏目{cover_style.get('font', '宋体')} {cover_style.get('size_pt', 18):g} 磅{'加粗' if cover_style.get('labels_bold', True) else '常规'}，填写值{cover_style.get('font', '宋体')} {cover_style.get('size_pt', 18):g} 磅{'加粗' if cover_style.get('values_bold', False) else '常规'}，下划线填写栏统一。")
     filled = [FIELD_LABELS[k] for k in FIELD_LABELS if m.get("metadata", {}).get(k)]
     missing_fields = m.get("missing_fields", [])
     cover_detail = f"已写入 {len(filled)}/8 项：" + ("、".join(filled) if filled else "无") + "。"
@@ -257,10 +264,13 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
     if m.get("h1", 0) >= 2:
         apply("body.h1_spacing", "自第二个一级标题起，每个一级标题前保留一个空行；第一个一级标题前不加。")
     if m.get("citations"):
+        fields = m.get("citation_fields", 0)
         if renumber:
-            apply("body.citations", f"已将正文中 {m.get('citations')} 处方括号文献序号设为上标，并按正文首次引用顺序自动编号：共 {renumber.get('cited_unique', 0)} 篇被引文献；同一文献重复引用沿用首次编号。")
+            apply("body.citations", f"已将正文中 {m.get('citations')} 处方括号文献序号设为上标并替换为 Word 交叉引用域（引用类型“编号项”、引用内容“段落编号”，共 {fields} 个 REF 域），指向 {m.get('citation_targets', 0)} 条参考文献的自动编号；序号按正文首次引用顺序排列，同一文献重复引用沿用首次编号。")
         else:
-            apply("body.citations", f"已将正文中 {m.get('citations')} 处方括号文献序号设为上标，并按正文首次引用顺序编号。")
+            apply("body.citations", f"已将正文中 {m.get('citations')} 处方括号文献序号设为上标并替换为 Word 交叉引用域（共 {fields} 个 REF 域）。")
+    if m.get("cross_references"):
+        apply("body.cross_references", f"已将正文中 {m.get('cross_references')} 处表/图引用改为 Word 交叉引用域（REF），指向 {m.get('cross_reference_targets', 0)} 个图表题注书签；更新域后编号会随题注同步。")
     if m.get("tables"):
         apply("tables.three_line", f"{m.get('tables')} 张表已改为三线表：顶线、底线 1.5 pt，表头下分隔线 0.75 pt；竖线、左右框线、内部横线、底纹全部清除，表头跨页重复。")
         apply("tables.font", f"表内 {m.get('table_cells', 0)} 个单元格文字统一为五号宋体 / Times New Roman、黑色、固定行距 20 磅。")
@@ -285,8 +295,8 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
         apply("back.refs_heading", f"参考文献标题“{refs_heading.get('label', '参考文献：')}”用 {refs_heading.get('size_pt', 12):g} 磅 {refs_heading.get('font', '黑体')}，{align_text}，不缩进。")
     if m.get("references"):
         refs_entry = rd["back.refs_entries"]["spec"]
-        apply("back.refs_entries", f"{m.get('references')} 条参考文献已按正文首次引用顺序重排并统一编号：{refs_entry.get('size_pt', 10.5):g} 磅 {refs_entry.get('font', '宋体')} / {refs_entry.get('latin', 'Times New Roman')}、固定行距 {refs_entry.get('line_pt', 20):g} 磅、黑色、无首行缩进。")
-        apply("back.refs_first_citation_order", f"已按正文首次引用顺序重排文献表并统一编号：从 [1] 开始，共 {renumber.get('cited_unique', 0)} 篇被引文献；同一文献重复引用沿用首次编号；未引用条目保留在文献表末尾并提示核对。")
+        apply("back.refs_entries", f"{m.get('references')} 条参考文献已按正文首次引用顺序重排并使用 Word 自动编号（[1]、[2]…）：{refs_entry.get('size_pt', 10.5):g} 磅 {refs_entry.get('font', '宋体')} / {refs_entry.get('latin', 'Times New Roman')}、固定行距 {refs_entry.get('line_pt', 20):g} 磅、黑色、不首行缩进。")
+        apply("back.refs_first_citation_order", f"已按正文首次引用顺序重排文献表并使用 Word 编号功能自动编号：从 [1] 开始，共 {renumber.get('cited_unique', 0)} 篇被引文献；正文引用为指向编号项的交叉引用域，增删文献后列表编号自动更新，按 Ctrl+A 后 F9 更新域即可刷新正文引用；同一文献重复引用沿用首次编号；未引用条目保留在文献表末尾并提示核对。")
 
     if not profile.get("builtin", True):
         disabled_labels = [DISABLED_GROUP_LABELS.get(group_id, group_id) for group_id in (profile.get("disabled_groups") or [])]
@@ -402,17 +412,17 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
                 ref_markers[marker] += 1
     marker_summary = "、".join(f"[{k}]×{v}" for k, v in ref_markers.items()) if ref_markers else "未识别到文献类型标志"
     if m.get("references") or m.get("refs_heading"):
-        manual.append(_manual_item("references.accuracy", "核对参考文献著录内容与真伪", f"已统一条目版式并按正文首次引用顺序重排、编号 {m.get('references', 0)} 条；识别到类型标志：{marker_summary}。程序不改写作者、出版社、年卷期、页码或网址。", "逐条核对文献真实存在且可溯源；按模板检查 [M]/[J]/[N]/[D]/[EB/OL] 等类型标志、出版信息、起止页码与网址；所引作者只列前三名，超过三名在第三作者后写“，等”。", level="review", category="back"))
+        manual.append(_manual_item("references.accuracy", "核对参考文献著录内容与真伪", f"已统一条目版式并按正文首次引用顺序重排，使用 Word 自动编号 {m.get('references', 0)} 条（正文引用为交叉引用域）；识别到类型标志：{marker_summary}。程序不改写作者、出版社、年卷期、页码或网址。", "逐条核对文献真实存在且可溯源；按模板检查 [M]/[J]/[N]/[D]/[EB/OL] 等类型标志、出版信息、起止页码与网址；所引作者只列前三名，超过三名在第三作者后写“，等”。", level="review", category="back"))
     else:
         suggestions.append(_suggestion(
             "references.missing", "建议：补充参考文献", "未识别到参考文献标题或条目；程序不会生成或伪造文献。",
-            f"如需要，可按模板补充不少于 {validation['references']['min']} 篇真实文献，每条独立成段并以 [序号] 开头；不补充也不影响本次成稿。",
+            f"如需要，可按模板补充不少于 {validation['references']['min']} 篇真实文献，每条独立成段（编号可写成 [序号]，排版时会转为 Word 自动编号）；不补充也不影响本次成稿。",
             category="back",
         ))
 
     if m.get("citations") or m.get("references"):
         if audit["passed"]:
-            cite_detail = f"已将正文 {audit['markers']} 处引用设为上标并按首次引用顺序编号；顺序审计通过：首次引用顺序 {audit['first_use_order']}，文献表编号与之一一对应，重复引用沿用首次编号。"
+            cite_detail = f"已将正文 {audit['markers']} 处引用设为上标并替换为交叉引用域，按首次引用顺序编号；顺序审计通过：首次引用顺序 {audit['first_use_order']}，文献表编号与之一一对应，重复引用沿用首次编号。"
             cite_level = "review"
         else:
             problems = []
@@ -436,7 +446,7 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
                 problems.append(f"{audit['unnumbered_reference_entries']} 条文献缺少形如 [1] 的开头序号")
             cite_detail = f"已把正文 {audit['markers']} 处形如 [n] 的标记设为上标。自动审计发现问题：" + "；".join(problems) + "。"
             cite_level = "warning"
-        manual.append(_manual_item("citations.correspondence", "核对正文引用、观点与文献的对应关系", cite_detail + " 上标格式不能证明引文真实支持相应论述。", "按正文引用顺序核对每条文献是否确实支撑该处观点、作者年份与文献表是否一致；如顺序或编号有误，请修正原稿后重新排版。", level=cite_level, category="back"))
+        manual.append(_manual_item("citations.correspondence", "核对正文引用、观点与文献的对应关系", cite_detail + " 上标格式不能证明引文真实支持相应论述。", "按正文引用顺序核对每条文献是否确实支撑该处观点、作者年份与文献表是否一致；如顺序或编号有误，请修正原稿后重新排版；在 Word 中增删文献后，列表编号自动更新，按 Ctrl+A、F9 更新域可刷新正文引用。", level=cite_level, category="back"))
 
     if m.get("ack") and not validation["ack"]["passed"]:
         suggestions.append(_suggestion(
@@ -532,7 +542,7 @@ def build_report(model: ThesisModel, result, source_info: dict, output_info: dic
                 "cjk_chars": stats["cjk_chars"], "latin_words": stats["latin_words"],
                 "body_paragraphs": m.get("body_paragraphs", 0), "h1": m.get("h1", 0), "h2": m.get("h2", 0), "h3": m.get("h3", 0),
                 "tables": m.get("tables", 0), "table_rows": m.get("table_rows", 0), "figures": m.get("figures", 0),
-                "references": m.get("references", 0), "citations": m.get("citations", 0), "toc_entries": m.get("toc_entries", len(result.toc_items)),
+                "references": m.get("references", 0), "citations": m.get("citations", 0), "citation_fields": m.get("citation_fields", 0), "cross_references": m.get("cross_references", 0), "toc_entries": m.get("toc_entries", len(result.toc_items)),
                 "cn_abstract_chars": m.get("cn_abstract_chars", 0), "cn_keywords": m.get("cn_keywords", 0), "en_keywords": m.get("en_keywords", 0),
             },
         },

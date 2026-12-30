@@ -61,6 +61,9 @@ def test_static_pages():
     assert "window.yelvHandleBack" in app_js
     assert "renderCustomEditorBody" in app_js and "editorRenderedTemplateId" in app_js
     assert "window.yelvDownloadFinished" in app_js and "正在导出" in app_js
+    assert 'id="pdfDownloadLink"' not in index and 'id="pdfProgress"' not in index
+    assert "beginPdfExport" not in app_js and "pdfBusy" not in app_js
+    assert 'id="coverUploadBtn"' in index and "/api/cover/upload" in app_js and "/api/cover/summary" in app_js
     assert '"/api/rules/summary"' in app_js and '"/api/custom/summary"' in app_js
     assert "ensureFullCustomMeta" in app_js
     assert 'id="layoutTemplateList"' in index and 'id="layoutImportBtn"' in index and 'id="layoutDeleteBtn"' in index
@@ -69,7 +72,19 @@ def test_static_pages():
     assert 'accept=".doc,.docx' in index and "docx?$/i.test(file.name)" in app_js
     app_py = (ROOT / "app" / "src" / "main" / "python" / "app.py").read_text(encoding="utf-8")
     assert 'Path(original_name).suffix.lower() not in (".docx", ".doc")' in app_py
-    assert "PDF_NOT_SUPPORTED" in app_py
+    assert "/api/pdf/" not in app_py and "_PDF_RENDER_LOCK" not in app_py and "YELV_PDF_DOWNLOAD" not in app_py
+    assert "pdf" not in app_py.lower()
+    assert "formatPdf" not in index and "pdfNote" not in index and "format-option" not in index
+    assert "pdf" not in app_js.lower() and "format-picker" not in css
+    toc_refresh = (ROOT / "app" / "src" / "main" / "python" / "engine" / "toc_refresh.py").read_text(encoding="utf-8")
+    desktop_config = (ROOT / "app" / "src" / "main" / "python" / "engine" / "desktop_config.py").read_text(encoding="utf-8")
+    assert "export_pdf" not in toc_refresh and "pdf" not in toc_refresh.lower()
+    assert "pdf" not in desktop_config.lower()
+    assert "/api/cover/summary" in app_py and "/api/cover/upload" in app_py and "/api/cover/reset" in app_py
+    assert not (ROOT / "app" / "src" / "main" / "python" / "engine" / "pdf_render.py").exists()
+    assert not (ASSETS / "samples" / "示例论文_成稿预览.pdf").exists()
+    gradle = (ROOT / "app" / "build.gradle").read_text(encoding="utf-8")
+    assert "fpdf2" not in gradle and "fonttools" not in gradle and "Pillow" not in gradle
     select_source = app_js[app_js.index("function selectCustomOption"):app_js.index("function renderCustomTemplateList")]
     assert select_source.index("closeCustomSelect(holder)") < select_source.index("hidden.value = value")
     assert ".custom-field-picker .rule-picker-option.is-selected::after" in css
@@ -247,7 +262,7 @@ def test_template_inference():
     with (sample_dir / "示例论文_一键排版成稿.docx").open("rb") as handle:
         response = client.post("/api/custom/infer", data={"file": (io.BytesIO(handle.read()), "示例论文_一键排版成稿.docx")}, content_type="multipart/form-data")
     assert response.status_code == 200 and response.get_json()["ok"]
-    bad = client.post("/api/custom/infer", data={"file": (io.BytesIO(b"x"), "x.pdf")}, content_type="multipart/form-data")
+    bad = client.post("/api/custom/infer", data={"file": (io.BytesIO(b"x"), "x.txt")}, content_type="multipart/form-data")
     assert bad.status_code == 415
 
 
@@ -328,15 +343,77 @@ def test_cover_layout():
         document = Document(str(out))
         first_section = document.sections[0]._sectPr
         assert not first_section.xpath("./w:headerReference"), "封面不应带顶部页眉横线"
+        assert (ASSETS / "cover" / "cover_template.docx").is_file()
+        assert any(p._p.xpath(".//w:pict") for p in document.paragraphs[:2]), "封面应带封面模板的校徽与校名题字"
         cover = next(t for t in document.tables if len(t.columns) == 4 and t.rows[0].cells[0].text.strip().startswith("题"))
         widths = [int(g.get(qn("w:w"))) for g in cover._tbl.tblGrid.gridCol_lst]
         assert widths == [2103, 2606, 1393, 2420], widths
-        assert cover._tbl.tblPr.xpath("./w:jc/@w:val") == ["start"]
         assert cover.rows[0].cells[0].paragraphs[0]._p.xpath("./w:pPr/w:jc/@w:val") == ["distribute"]
         assert cover.rows[6].cells[2].paragraphs[0]._p.xpath("./w:pPr/w:jc/@w:val") == ["center"]
         assert cover.rows[6].cells[2].paragraphs[0]._p.xpath("./w:pPr/w:ind/@w:left") == ["-105"]
-        assert document.paragraphs[0].alignment == 0  # left
+        heading = next(p for p in document.paragraphs if p.text.strip() == "本科生毕业论文")
+        assert heading._p.xpath("./w:pPr/w:ind/@w:firstLineChars") == ["0"], "封面段落不应继承正文 Normal 的首行缩进"
         assert any(p.text.strip() == "吉首大学教务处制" for p in document.paragraphs)
+        image_parts = [rel for rel in document.part.rels.values() if rel.reltype.endswith("/image")]
+        assert len(image_parts) >= 5, "校名题字、校徽与组合图片应来自封面模板"
+        compat = document.settings.element.xpath("./w:compat/w:compatSetting[@w:name='compatibilityMode']/@w:val")
+        assert compat == ["11"], "成稿应沿用封面模板的 Word 2003 兼容模式"
+
+
+def test_subtitle_appendix_and_blank_line():
+    from docx import Document
+    from docx.oxml.ns import qn
+    from engine.analyzer import analyze_document
+    with tempfile.TemporaryDirectory(prefix="yelv-fix-") as tmp:
+        tmp_path = Path(tmp)
+        src = tmp_path / "原稿.docx"
+        doc = Document()
+        for text in (
+            "管理心理学期末课程论文",
+            "教师工作动机的潜在剖面及其激励启示",
+            "——基于自我决定理论的实证研究",
+            "摘要：本文基于自我决定理论研究教师工作动机的潜在剖面，并分析其影响因素与结果差异。",
+            "关键词：教师工作动机；自我决定理论；潜在剖面分析",
+            "一、问题提出",
+            "教师是教育活动的直接承担者，其工作状态会影响课堂教学质量。",
+            "参考文献",
+            "[1] 苏东水. 管理心理学[M]. 上海: 复旦大学出版社, 2013.",
+            "[2] 张剑, 张建兵. 促进工作动机的有效路径[J]. 心理科学进展, 2010, 18(5): 752-759.",
+            "附录　教师行业工作动机与激励状况调查问卷（节选）",
+            "一、工作动机量表",
+            "内在激励：A1 我从事教师工作，主要是因为真心喜欢和学生相处。",
+        ):
+            doc.add_paragraph(text)
+        doc.save(src)
+
+        model = analyze_document(Document(str(src)))
+        assert model.metadata["title"] == "教师工作动机的潜在剖面及其激励启示——基于自我决定理论的实证研究"
+        types = [block["type"] for block in model.body]
+        assert types.count("appendix_heading") == 1
+        appendix_at = types.index("appendix_heading")
+        assert all(block["type"] == "body" for block in model.body[appendix_at + 1:])
+        assert sum(1 for block in model.body if block["type"] == "ref") == 2
+        assert not any(block["type"] == "ref" and "工作动机量表" in block.get("text", "") for block in model.body)
+
+        out = tmp_path / "成稿.docx"
+        format_document(src, out, src.name, refresh_toc=False)
+        result = Document(str(out))
+        paragraphs = [p for p in result.paragraphs if "\t" not in p.text]
+        texts = [p.text.strip() for p in paragraphs]
+        assert "——基于自我决定理论的实证研究" in texts
+        sub_index = texts.index("——基于自我决定理论的实证研究")
+        assert paragraphs[sub_index].runs[0].font.size.pt == 15.0
+        kw_index = next(i for i, t in enumerate(texts) if t.startswith("关键词："))
+        assert texts[kw_index + 1] == "", "摘要区与正文之间应留一个空行"
+        assert texts[kw_index + 2] == "一、问题提出"
+        appendix_index = next(i for i, t in enumerate(texts) if t.startswith("附录"))
+        assert not any(t.startswith("[3]") for t in texts), "附录不应被编号为参考文献"
+        assert texts[appendix_index + 1] == "一、工作动机量表"
+        assert paragraphs[appendix_index].runs[0]._element.rPr.rFonts.get(qn("w:eastAsia")) == "黑体"
+        cover = next(t for t in result.tables if len(t.columns) == 4 and t.rows[0].cells[0].text.strip().startswith("题"))
+        assert cover.rows[0].cells[1].text.strip() == "", "内置封面题目栏按要求留空，避免长题目换行撑开版面"
+        assert cover.rows[1].cells[1].text.strip() == ""
+        assert "教师工作动机的潜在剖面及其激励启示" in texts, "题目仍应显示在正文首页"
 
 
 def test_page_size_formatting():
@@ -425,18 +502,18 @@ def test_group_toggles():
 def test_rules_and_sample_consistency():
     client = app.test_client()
     rules = client.get("/api/rules").get_json()["ruleset"]
-    assert rules["total"] == 61
+    assert rules["total"] == 62
     assert len(rules["categories"]) == 11
-    assert sum(cat["automatic"] for cat in rules["categories"]) == 56
+    assert sum(cat["automatic"] for cat in rules["categories"]) == 57
     summary_rules = client.get("/api/rules/summary").get_json()["ruleset"]
-    assert summary_rules["total"] == 61 and len(summary_rules["categories"]) == 11 and "rules" not in summary_rules
+    assert summary_rules["total"] == 62 and len(summary_rules["categories"]) == 11 and "rules" not in summary_rules
     page = client.get("/rules")
     assert page.status_code == 200 and b"rbCategories" in page.data
     report_response = client.get("/api/samples/report")
     assert report_response.status_code == 200
     report = json.loads(report_response.data)
-    assert report["ruleset"]["total_rules"] == 61
-    assert report["ruleset"]["automatable_rules"] == 56
+    assert report["ruleset"]["total_rules"] == 62
+    assert report["ruleset"]["automatable_rules"] == 57
     assert report.get("rule_profile", {}).get("name") == "内置默认"
 
 
@@ -490,7 +567,8 @@ def test_layout_templates():
             response = client.post("/api/format", data={"file": (handle, source_path.name)}, content_type="multipart/form-data")
         assert response.status_code == 200, response.get_data(as_text=True)
         result = response.get_json()
-        assert result["pdf_url"] is None
+        assert "pdf_url" not in result
+        assert client.get(f"/api/pdf/{result['job_id']}").status_code == 404
         report = result["report"]
         assert report["layout"]["filled_fields"] == ["实验目的", "实验步骤", "实验内容", "实验结论"]
         assert report["layout"]["blank_fields"] == []
@@ -508,15 +586,337 @@ def test_layout_templates():
         assert client.get("/api/layout/summary").get_json()["active"] is None
 
 
+def test_cover_template_upload():
+    from docx import Document
+    from docx.shared import Cm
+    client = app.test_client()
+    client.post("/api/cover/reset")
+    summary = client.get("/api/cover/summary").get_json()["cover"]
+    assert summary["active"] is False and summary["builtin"] is True
+
+    with tempfile.TemporaryDirectory(prefix="yelv-cover-upload-") as tmp:
+        tmp_path = Path(tmp)
+        plain = tmp_path / "普通文档.docx"
+        Document().add_paragraph("这只是一份普通文档。")
+        Document().save(plain)
+        with plain.open("rb") as handle:
+            rejected = client.post("/api/cover/upload", data={"file": (handle, plain.name)}, content_type="multipart/form-data")
+        assert rejected.status_code == 422, rejected.get_data(as_text=True)
+
+        cover_path = tmp_path / "自定义封面.docx"
+        cover = Document()
+        section = cover.sections[0]
+        section.page_width = Cm(21.0)
+        section.page_height = Cm(29.7)
+        cover.add_paragraph("某某大学本科生课程论文")
+        rows = [
+            ("论文题目：", ""),
+            ("副标题：", ""),
+            ("学生姓名：", "占位姓名"),
+            ("学号：", "0000000000"),
+            ("学院：", "商学院"),
+            ("专业班级：", "占位专业"),
+            ("指导教师：", "占位教师"),
+            ("职称：", "占位职称"),
+            ("完成日期：", "2026年1月"),
+        ]
+        table = cover.add_table(rows=len(rows), cols=2)
+        for index, (label, value) in enumerate(rows):
+            table.cell(index, 0).text = label
+            table.cell(index, 1).text = value
+        cover.add_paragraph("某某大学教务处制")
+        cover.save(cover_path)
+
+        with cover_path.open("rb") as handle:
+            response = client.post("/api/cover/upload", data={"file": (handle, cover_path.name)}, content_type="multipart/form-data")
+        assert response.status_code == 200, response.get_data(as_text=True)
+        payload = response.get_json()["cover"]
+        assert payload["active"] is True and payload["builtin"] is False
+        assert set(payload["fields"]) == {"题目", "副标题", "作者", "学号", "所属学院", "专业年级", "指导教师", "职称", "完成时间"}
+        cached = client.get("/api/cover/summary").get_json()["cover"]
+        assert cached["active"] is True and cached["filename"] == cover_path.name
+
+        with (ASSETS / "samples" / "示例论文_未排版原稿.docx").open("rb") as handle:
+            formatted = client.post("/api/format", data={"file": (handle, "示例论文_未排版原稿.docx")}, content_type="multipart/form-data")
+        assert formatted.status_code == 200, formatted.get_data(as_text=True)
+        result = formatted.get_json()
+        details = {item["id"]: item["detail"] for item in result["report"]["applied"]}
+        assert "自定义封面模板" in details["cover.brand"] and cover_path.name in details["cover.brand"]
+        downloaded = client.get(result["download_url"])
+        assert downloaded.status_code == 200
+        output = Document(io.BytesIO(downloaded.data))
+        texts = [p.text.strip() for p in output.paragraphs]
+        assert "某某大学本科生课程论文" in texts, "自定义封面的标题文字应保持不变"
+        assert "某某大学教务处制" in texts, "自定义封面的落款应保持不变"
+        cover_table = next(t for t in output.tables if len(t.columns) == 2 and t.rows[0].cells[0].text.strip().startswith("论文题目"))
+        expected = [
+            "论文题目：", "零售企业数字化转型的运营效率研究",
+            "副标题：", "——以A连锁零售企业为例",
+            "学生姓名：", "示例学生",
+            "学号：", "0000000000",
+            "学院：", "商学院",
+            "专业班级：", "工商管理专业2022级",
+            "指导教师：", "示例教师",
+            "职称：", "教授",
+            "完成日期：", "2026年5月",
+        ]
+        actual = []
+        for row in cover_table.rows:
+            actual.extend(cell.text.strip() for cell in row.cells)
+        assert actual == expected, actual
+
+    reset = client.post("/api/cover/reset").get_json()["cover"]
+    assert reset["active"] is False and reset["builtin"] is True
+    assert client.get("/api/cover/summary").get_json()["cover"]["active"] is False
+
+
+def test_cover_paragraph_layouts():
+    from docx import Document
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    from docx.opc.packuri import PackURI
+    from docx.opc.part import Part
+    from zipfile import ZipFile
+    client = app.test_client()
+    client.post("/api/cover/reset")
+    sample = ASSETS / "samples" / "示例论文_未排版原稿.docx"
+
+    def upload_and_format(cover_path):
+        with cover_path.open("rb") as handle:
+            response = client.post("/api/cover/upload", data={"file": (handle, cover_path.name)}, content_type="multipart/form-data")
+        assert response.status_code == 200, response.get_data(as_text=True)
+        with sample.open("rb") as handle:
+            formatted = client.post("/api/format", data={"file": (handle, sample.name)}, content_type="multipart/form-data")
+        assert formatted.status_code == 200, formatted.get_data(as_text=True)
+        result = formatted.get_json()
+        downloaded = client.get(result["download_url"])
+        assert downloaded.status_code == 200
+        return response.get_json()["cover"], downloaded.data
+
+    with tempfile.TemporaryDirectory(prefix="yelv-cover-layouts-") as tmp:
+        tmp_path = Path(tmp)
+        path = tmp_path / "段落式封面.docx"
+        paragraph_cover = Document()
+        for text in (
+            "某 某 学 院",
+            "本科毕业论文（设计）",
+            "毕业论文（设计）题名（黑体小二）",
+            "毕业论文（设计）副题名（黑体三号）",
+            "（题名和副题名）",
+            "（说明：该横线标明填写位置，填写完毕后删除该线）",
+            "所    在    学    院",
+            "专    业    名    称",
+            "学生姓名、学号",
+            "指导教师姓名、职称",
+            "完    成    日   期      年    月    日",
+        ):
+            paragraph_cover.add_paragraph(text)
+        paragraph_cover.save(path)
+        cover, data = upload_and_format(path)
+        assert {"题目", "副标题", "所属学院", "专业", "姓名与学号", "指导教师与职称", "完成时间"} <= set(cover["fields"]), cover
+        output = Document(io.BytesIO(data))
+        texts = [p.text.strip() for p in output.paragraphs]
+        assert "零售企业数字化转型的运营效率研究" in texts, texts[:15]
+        assert "——以A连锁零售企业为例" in texts
+        assert any("商学院" in text for text in texts if text.startswith("所")), texts[:15]
+        assert any("工商管理专业2022级" in text for text in texts)
+        assert any("示例学生" in text and "0000000000" in text for text in texts)
+        assert any("示例教师" in text and "教授" in text for text in texts)
+        assert any("2026年5月" in text for text in texts)
+        assert not any("填写完毕后删除" in text for text in texts), "模板说明段落不应保留"
+
+        path = tmp_path / "多栏同段封面.docx"
+        inline_cover = Document()
+        for text in (
+            "本科毕业论文",
+            "题    目",
+            "学生姓名：         申请学位门类：",
+            "学    号：",
+            "专    业：",
+            "学    院：",
+            "指导教师：           职称：",
+            "二0  年 月   日",
+        ):
+            inline_cover.add_paragraph(text)
+        inline_cover.save(path)
+        cover, data = upload_and_format(path)
+        assert {"题目", "作者", "学号", "专业", "所属学院", "指导教师", "职称", "完成时间"} <= set(cover["fields"]), cover
+        texts = [p.text.strip() for p in Document(io.BytesIO(data)).paragraphs]
+        assert any("学生姓名：示例学生" in text and "申请学位门类：" in text for text in texts), texts[:15]
+        assert any("指导教师：示例教师" in text and "职称：教授" in text for text in texts), texts[:15]
+        assert any(text.startswith("题") and "零售企业数字化转型的运营效率研究" in text for text in texts), texts[:15]
+        assert any("2026年5月" in text for text in texts)
+
+        path = tmp_path / "含SVG封面.docx"
+        svg_cover = Document()
+        svg_cover.add_paragraph("某大学本科毕业论文")
+        table = svg_cover.add_table(rows=4, cols=2)
+        for index, (label, value) in enumerate((("题目：", ""), ("姓名：", ""), ("学号：", ""), ("学院：", ""))):
+            table.cell(index, 0).text = label
+            table.cell(index, 1).text = value
+        svg_part = Part(
+            PackURI("/word/media/logo.svg"),
+            "image/svg+xml",
+            b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+        )
+        svg_cover.part.relate_to(svg_part, RT.IMAGE)
+        svg_cover.save(path)
+        cover, data = upload_and_format(path)
+        assert {"题目", "作者", "学号", "所属学院"} <= set(cover["fields"]), cover
+        with ZipFile(io.BytesIO(data)) as archive:
+            media = [name for name in archive.namelist() if name.startswith("word/media/yelvCover") and name.endswith(".svg")]
+            assert media, "SVG 校徽应以原始部件形式保留在成稿中"
+        texts = [p.text.strip() for p in Document(io.BytesIO(data)).paragraphs]
+        assert "某大学本科毕业论文" in texts
+    client.post("/api/cover/reset")
+
+
+def test_cross_references():
+    from docx import Document
+    from docx.shared import Inches
+    from zipfile import ZipFile
+    with tempfile.TemporaryDirectory(prefix="yelv-crossref-") as tmp:
+        tmp_path = Path(tmp)
+        png = tmp_path / "dot.png"
+        png.write_bytes(bytes.fromhex(
+            "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a73"
+            "0000001349444154789c63fcffff3f0303031303180000240603015da24e880000000049454e44ae426082"
+        ))
+        source = tmp_path / "跨引用原稿.docx"
+        doc = Document()
+        for text in (
+            "交叉引用测试论文",
+            "摘要：本文用于测试表图交叉引用功能。",
+            "关键词：交叉引用；题注；图表",
+            "一、问题提出",
+            "本研究结果如表1所示，具体数据见表2，并见图1。",
+            "引用不应误改的词语包括代表1人与发表2篇。",
+            "表1 第一张测试表",
+        ):
+            doc.add_paragraph(text)
+        table = doc.add_table(rows=2, cols=2)
+        table.cell(0, 0).text = "项目"
+        table.cell(0, 1).text = "数值"
+        table.cell(1, 0).text = "A"
+        table.cell(1, 1).text = "1"
+        doc.add_paragraph("表2 第二张测试表")
+        table2 = doc.add_table(rows=2, cols=2)
+        table2.cell(0, 0).text = "项目"
+        table2.cell(0, 1).text = "数值"
+        table2.cell(1, 0).text = "B"
+        table2.cell(1, 1).text = "2"
+        doc.add_picture(str(png), width=Inches(1))
+        doc.add_paragraph("图1 测试图")
+        doc.add_paragraph("二、结论")
+        doc.add_paragraph("结论正文。")
+        doc.save(source)
+
+        output = tmp_path / "成稿.docx"
+        report = format_document(source, output, source.name, refresh_toc=False)
+        applied_ids = [item["id"] for item in report["applied"]]
+        assert "body.cross_references" in applied_ids, applied_ids
+        assert report["document"]["statistics"]["cross_references"] == 3
+        with ZipFile(output) as archive:
+            xml = archive.read("word/document.xml").decode("utf-8")
+        assert xml.count(" REF _YlRef") == 3, "表1、表2、图1应各生成一个 REF 交叉引用域"
+        for name in ("_YlRef001", "_YlRef002", "_YlRef003"):
+            assert name in xml
+        assert "代表1人" in xml and "发表2篇" in xml, "代表1人/发表2篇不应被误当图表引用"
+
+
+def test_reference_numbering_and_citations():
+    from docx import Document
+    from zipfile import ZipFile
+    with tempfile.TemporaryDirectory(prefix="yelv-refs-") as tmp:
+        tmp_path = Path(tmp)
+        source = tmp_path / "参考文献编号原稿.docx"
+        doc = Document()
+        for text in (
+            "引用编号测试论文",
+            "摘要：本文用于测试参考文献自动编号与正文交叉引用。",
+            "关键词：参考文献；自动编号；交叉引用",
+            "一、绪论",
+            "这里引用第二篇文献[2]，随后引用第一篇[1]，再次引用[2]，并综合引用[1-2]，最后引用第三篇[3]。",
+            "二、结论",
+            "结论正文。",
+            "参考文献",
+            "[1] 作者甲. 文献甲[M]. 北京：出版社，2020.",
+            "[2] 作者乙. 文献乙[J]. 期刊，2021.",
+            "[3] 作者丙. 文献丙[M]. 北京：出版社，2022.",
+        ):
+            doc.add_paragraph(text)
+        doc.save(source)
+
+        output = tmp_path / "成稿.docx"
+        report = format_document(source, output, source.name, refresh_toc=False)
+        assert report["validation"]["citations"]["passed"], report["validation"]["citations"]
+        assert report["validation"]["citations"]["reference_numbers"] == [1, 2, 3]
+        assert report["document"]["statistics"]["citation_fields"] == 6
+        details = {item["id"]: item["detail"] for item in report["applied"]}
+        assert "REF" in details["body.citations"] and "交叉引用域" in details["body.citations"]
+        assert "Word 自动编号" in details["back.refs_entries"]
+
+        with ZipFile(output) as archive:
+            xml = archive.read("word/document.xml").decode("utf-8")
+            numbering = archive.read("word/numbering.xml").decode("utf-8")
+        assert "[%1]" in numbering, "参考文献应使用 Word 编号定义，编号格式为 [1]"
+        assert xml.count("<w:numPr>") == 3, "三条参考文献都应带自动编号"
+        assert "REF _YlCite001 \\n \\h" in xml
+        assert xml.count("REF _YlCite") == 6, "重复引用与多篇引用应各自生成交叉引用域"
+        assert xml.count('w:name="_YlCite') == 3
+        for name in ("_YlCite001", "_YlCite002", "_YlCite003"):
+            assert name in xml
+
+        output_doc = Document(str(output))
+        ref_paragraphs = [p for p in output_doc.paragraphs if p._p.pPr is not None and p._p.pPr.numPr is not None]
+        assert len(ref_paragraphs) == 3, len(ref_paragraphs)
+        ref_texts = [p.text.strip() for p in ref_paragraphs]
+        assert all(not text.startswith("[") for text in ref_texts), ref_texts
+        assert any("文献甲" in text for text in ref_texts)
+        assert any("文献乙" in text for text in ref_texts)
+        assert any("文献丙" in text for text in ref_texts)
+
+        body_texts = [p for p in output_doc.paragraphs if "综合引用" in p.text]
+        assert body_texts and "[1][2]" in body_texts[0].text, body_texts[0].text if body_texts else "missing"
+        superscript_runs = [run for paragraph in body_texts for run in paragraph.runs if run.font.superscript and run.text in ("[1]", "[2]", "[3]")]
+        assert len(superscript_runs) == 6, len(superscript_runs)
+
+        # Documents produced by some editors have no numbering part at all;
+        # the formatter must create one before adding the reference list numbering.
+        import re
+        from zipfile import ZIP_DEFLATED, ZipFile
+        no_numbering = tmp_path / "无编号部件原稿.docx"
+        with ZipFile(source) as zin:
+            parts = {name: zin.read(name) for name in zin.namelist()}
+        parts.pop("word/numbering.xml", None)
+        rels = parts["word/_rels/document.xml.rels"].decode("utf-8")
+        rels = re.sub(r"<Relationship[^>]*relationships/numbering\"[^>]*/>", "", rels)
+        parts["word/_rels/document.xml.rels"] = rels.encode("utf-8")
+        content_types = parts["[Content_Types].xml"].decode("utf-8")
+        content_types = re.sub(r"<Override[^>]*numbering\.xml\"[^>]*/>", "", content_types)
+        parts["[Content_Types].xml"] = content_types.encode("utf-8")
+        with ZipFile(no_numbering, "w", ZIP_DEFLATED) as zout:
+            for name, data in parts.items():
+                zout.writestr(name, data)
+        assert "word/numbering.xml" not in ZipFile(no_numbering).namelist()
+        output2 = tmp_path / "无编号部件成稿.docx"
+        format_document(no_numbering, output2, no_numbering.name, refresh_toc=False)
+        with ZipFile(output2) as archive:
+            assert "word/numbering.xml" in archive.namelist(), "输出应补建编号部件"
+            assert "[%1]" in archive.read("word/numbering.xml").decode("utf-8")
+            xml2 = archive.read("word/document.xml").decode("utf-8")
+            assert xml2.count("<w:numPr>") == 3
+            assert "REF _YlCite001 \\n \\h" in xml2
+
+
 def test_android_config():
     gradle = (ROOT / "app" / "build.gradle").read_text(encoding="utf-8")
     manifest = (ROOT / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
     activity = (ROOT / "app" / "src" / "main" / "java" / "com" / "yelv" / "thesisformatter" / "MainActivity.java").read_text(encoding="utf-8")
     index = (ASSETS / "web" / "index.html").read_text(encoding="utf-8")
-    assert 'versionName "2.1.0"' in gradle
-    assert "versionCode 39" in gradle
+    assert 'versionName "2.1.1"' in gradle
+    assert "versionCode 45" in gradle
     assert 'android:label="页律"' in manifest
-    assert "ASSETS_VERSION = 37" in activity
+    assert "ASSETS_VERSION = 43" in activity
     assert "evaluateJavascript" in activity and "onBackPressed" in activity
     assert "new Dialog(this)" in activity and "dialog_download_complete" in activity
     assert "notifyDownloadFinished" in activity and "yelvDownloadFinished" in activity
@@ -524,14 +924,15 @@ def test_android_config():
     layout = (ROOT / "app" / "src" / "main" / "res" / "layout" / "dialog_download_complete.xml").read_text(encoding="utf-8")
     assert "downloadCompleteMessage" in layout and "dialog_surface" in layout
     assert "dialog_button_primary" in layout and "dialog_button_secondary" in layout
-    assert 'app.css?v=2.1.0-r7' in index and 'app.js?v=2.1.0-r7' in index
+    assert 'app.css?v=2.1.1-r6' in index and 'app.js?v=2.1.1-r6' in index
 
 
 def main():
     checks = [
         ("静态页面无旧锚点、CSS/长名与恢复实现", test_static_pages),
         ("字号/行距/封面固定行高联动校验", test_validation_messages),
-        ("新版封面网格、对齐与无页眉横线", test_cover_layout),
+        ("封面模板原样嵌入、首行缩进隔离与无页眉横线", test_cover_layout),
+        ("副标题保留、附录不并入参考文献、摘要后隔一行", test_subtitle_appendix_and_blank_line),
         ("规则包导入格式与控制字符校验", test_import_validation),
         ("自定义 JSON 路由请求体类型校验", test_route_body_validation),
         ("模板 CRUD 与当前使用流程", test_crud_active_flow),
@@ -542,7 +943,11 @@ def main():
         ("自定义页面长宽与横向排版", test_page_size_formatting),
         ("示例文件隐私字段已脱敏", test_sample_privacy),
         ("自定义分组启停、规则回退与导入导出", test_group_toggles),
-        ("61/56/11 规则页与示例报告一致", test_rules_and_sample_consistency),
+        ("自定义封面模板上传、识别、套用与恢复内置", test_cover_template_upload),
+        ("真实封面版式：段落式、同段多栏与 SVG 校徽", test_cover_paragraph_layouts),
+        ("图表交叉引用域与题注书签", test_cross_references),
+        ("参考文献 Word 自动编号与正文交叉引用域", test_reference_numbering_and_citations),
+        ("62/57/11 规则页与示例报告一致", test_rules_and_sample_consistency),
         ("Android 版本/应用名/资源版本一致", test_android_config),
     ]
     for name, fn in checks:
